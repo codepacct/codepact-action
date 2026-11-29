@@ -68,7 +68,7 @@ test("clean fixture writes outputs, step summary, and markdown-out with exit 0",
 		useMarkdownOut: true,
 	})
 	assert.equal(run.result.status, 0, run.result.stdout + run.result.stderr)
-	assert.deepEqual(run.outputs, { errors: "0", warnings: "0", enums: "1" })
+	assert.deepEqual(run.outputs, { errors: "0", warnings: "0", enums: "1", "baseline-accepted": "0", "baseline-stale": "0" })
 	assert.match(run.summary, /No issues found\./)
 	assert.ok(run.markdownOut !== null)
 	assert.equal(run.summary.trim(), run.markdownOut.trim())
@@ -98,7 +98,7 @@ test("strict mode promotes warning-only findings to exit 1 unless fail-on-findin
 
 		const relaxed = runAction({ INPUT_PATHS: ".", INPUT_STRICT: "false" }, ws)
 		assert.equal(relaxed.result.status, 0, relaxed.result.stdout)
-		assert.deepEqual(relaxed.outputs, { errors: "0", warnings: "1", enums: "1" })
+		assert.deepEqual(relaxed.outputs, { errors: "0", warnings: "1", enums: "1", "baseline-accepted": "0", "baseline-stale": "0" })
 
 		const strict = runAction({ INPUT_PATHS: ".", INPUT_STRICT: "true" }, ws)
 		assert.equal(strict.result.status, 1, strict.result.stdout)
@@ -108,7 +108,7 @@ test("strict mode promotes warning-only findings to exit 1 unless fail-on-findin
 			ws,
 		)
 		assert.equal(soft.result.status, 0, soft.result.stdout)
-		assert.deepEqual(soft.outputs, { errors: "0", warnings: "1", enums: "1" })
+		assert.deepEqual(soft.outputs, { errors: "0", warnings: "1", enums: "1", "baseline-accepted": "0", "baseline-stale": "0" })
 	} finally {
 		fs.rmSync(ws, { recursive: true, force: true })
 	}

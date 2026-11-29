@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose an action input, output or behaviour change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What workflow problem is unsolved today
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The input, output or behaviour you want
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      options:
+        - label: This can be implemented without a runtime dependency
+        - label: This does not require a Rust toolchain
+        - label: This keeps the action working on Node 20
+        - label: I can provide a failing workflow or fixture
