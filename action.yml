@@ -15,6 +15,14 @@ inputs:
     description: 'Path to a codepact.config.json declaring per-enum ranges and ignored rules.'
     required: false
     default: ''
+  baseline:
+    description: 'Path to a baseline file of accepted findings. Only findings absent from the baseline fail the build.'
+    required: false
+    default: ''
+  write-baseline:
+    description: 'Path to write the current findings as an accepted baseline. The run reports but does not fail.'
+    required: false
+    default: ''
   strict:
     description: 'Treat warnings as failures.'
     required: false
@@ -43,6 +51,10 @@ outputs:
     description: 'Number of warning-severity findings.'
   enums:
     description: 'Number of #[contracterror] enums discovered.'
+  baseline-accepted:
+    description: 'Number of findings accepted by the baseline.'
+  baseline-stale:
+    description: 'Number of baseline entries that no longer match a finding.'
 
 runs:
   using: 'node20'

@@ -1,6 +1,6 @@
 {
   "name": "codepact-action",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "GitHub Action for Codepact: fail a contract build on colliding error codes and annotate findings on the diff.",
   "license": "MIT",
   "private": true,
@@ -8,7 +8,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node --test test/annotate.test.js test/inputs.test.js test/registry.test.js test/glob.test.js test/parity.test.js"
+    "test": "node --test test/annotate.test.js test/inputs.test.js test/registry.test.js test/glob.test.js test/baseline.test.js test/parity.test.js"
   },
   "repository": {
     "type": "git",

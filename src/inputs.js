@@ -39,6 +39,8 @@ function readOptions(env) {
 	return {
 		paths: pathsInput(env),
 		config: rawInput("config", env),
+		baseline: rawInput("baseline", env),
+		writeBaseline: rawInput("write-baseline", env),
 		markdownOut: rawInput("markdown-out", env),
 		strict: booleanInput("strict", false, env),
 		annotate: booleanInput("annotate", true, env),

@@ -52,6 +52,8 @@ test("readOptions applies every documented default", () => {
 	assert.deepEqual(readOptions({}), {
 		paths: ["."],
 		config: "",
+		baseline: "",
+		writeBaseline: "",
 		markdownOut: "",
 		strict: false,
 		annotate: true,
