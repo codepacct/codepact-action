@@ -1,0 +1,39 @@
+name: Bug report
+description: The action reports the wrong result, crashes, or does not annotate as documented
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The action reference you used, such as `codepacct/codepact-action@v1` or a commit SHA
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow step
+      description: The smallest `uses:` block that reproduces the problem
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Rust source
+      description: The smallest enum declaration that reproduces the problem
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true

@@ -16,6 +16,7 @@ const path = require("node:path")
 
 const { parseContractErrors } = require("./parse.js")
 const { analyze, summarize } = require("./analyze.js")
+const { createBaseline, compareBaseline } = require("./baseline.js")
 const { toAnnotations } = require("./annotate.js")
 const { toMarkdown } = require("./registry.js")
 const { readOptions } = require("./inputs.js")
@@ -98,7 +99,30 @@ function run() {
 		}
 	}
 
-	const findings = analyze(enums, config)
+	let findings = analyze(enums, config)
+	let baselineStatus = null
+
+	if (options.baseline !== "" && options.writeBaseline !== "") {
+		throw new Error('Inputs "baseline" and "write-baseline" cannot be combined.')
+	}
+
+	if (options.writeBaseline !== "") {
+		const baseline = createBaseline(findings)
+		fs.writeFileSync(options.writeBaseline, JSON.stringify(baseline, null, 2) + "\n", { flag: "wx" })
+		baselineStatus = { written: baseline.findings.length, accepted: 0, stale: [] }
+	} else if (options.baseline !== "") {
+		let baseline
+		try {
+			baseline = JSON.parse(fs.readFileSync(options.baseline, "utf8"))
+		} catch (error) {
+			throw new Error('Could not read baseline "' + options.baseline + '": ' + error.message)
+		}
+
+		const result = compareBaseline(findings, baseline)
+		findings = result.findings
+		baselineStatus = { accepted: result.accepted, stale: result.stale }
+	}
+
 	const counts = summarize(findings)
 	const unresolvedCount = enums
 		.flatMap((declaration) => declaration.variants)
@@ -120,13 +144,39 @@ function run() {
 		)
 	}
 
+	let baselineLine = ""
+	if (baselineStatus !== null) {
+		if (baselineStatus.written !== undefined) {
+			baselineLine =
+				"Baseline: " + baselineStatus.written + " finding(s) recorded in " + options.writeBaseline + "."
+		} else {
+			baselineLine =
+				"Baseline: " +
+				baselineStatus.accepted +
+				" accepted, " +
+				baselineStatus.stale.length +
+				" stale."
+
+			for (const identity of baselineStatus.stale) {
+				process.stdout.write(
+					"::warning title=Codepact baseline::Stale entry " + escapeData(JSON.stringify(identity)) + "\n",
+				)
+			}
+		}
+	}
+
 	const markdown = toMarkdown(enums, findings)
-	if (options.summary) appendSummary(markdown)
+	if (options.summary) {
+		appendSummary(markdown)
+		if (baselineLine !== "") appendSummary(baselineLine)
+	}
 	if (options.markdownOut !== "") fs.writeFileSync(options.markdownOut, markdown + "\n")
 
 	setOutput("errors", counts.errors)
 	setOutput("warnings", counts.warnings)
 	setOutput("enums", enums.length)
+	setOutput("baseline-accepted", baselineStatus === null ? 0 : baselineStatus.accepted)
+	setOutput("baseline-stale", baselineStatus === null ? 0 : baselineStatus.stale.length)
 
 	process.stdout.write(
 		"Codepact scanned " +
@@ -137,11 +187,17 @@ function run() {
 			counts.warnings +
 			" warning(s)" +
 			(unresolvedCount > 0 ? ", " + unresolvedCount + " unresolved discriminant(s)" : "") +
-			".\n",
+			"." +
+			(baselineLine === "" ? "" : " " + baselineLine) +
+			"\n",
 	)
 
 	const failed = counts.errors > 0 || (options.strict && counts.warnings > 0)
-	return failed && options.failOnFindings ? 1 : 0
+	return failed && options.writeBaseline === "" && options.failOnFindings ? 1 : 0
+}
+
+function escapeData(value) {
+	return String(value).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")
 }
 
 try {
