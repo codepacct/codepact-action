@@ -24,14 +24,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: codepacct/codepact-action@1910cd458af1677d71a67cfa938fd6c42974acad
+      - uses: codepacct/codepact-action@v1
         with:
           paths: contracts/
 ```
 
-This example pins the current pre-release commit; there is no `v1` tag yet.
 The action fails when it detects a collision. It is a lexical check, not a
 security audit: unsupported Rust syntax can result in missed findings.
+
+Pin a commit or a release tag in production. `v1` follows the latest compatible
+release; the full commit is visible in the tag.
 
 ## What it catches
 
@@ -49,6 +51,8 @@ security audit: unsupported Rust syntax can result in missed findings.
 | --- | --- | --- |
 | `paths` | `.` | Space or newline separated paths or glob patterns to scan. |
 | `config` | _none_ | Path to a `codepact.config.json` declaring per-enum ranges and ignored rules. |
+| `baseline` | _none_ | Path to a baseline of accepted findings. Only findings absent from it fail the build. |
+| `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
 | `strict` | `false` | Treat warnings as failures. |
 | `annotate` | `true` | Emit GitHub annotations on the diff. |
 | `summary` | `true` | Write the registry table to the job summary. |
@@ -63,13 +67,19 @@ an explicitly supplied symlink is still supported. Recursive matches skip
 `.git`, `node_modules`, `target`, `dist`, and `build` directories. Overlapping
 paths are scanned only once.
 
+`baseline` and `write-baseline` cannot be combined. A malformed baseline, a
+duplicate identity, or an identity for an unknown rule fails the run instead of
+being ignored.
+
 ## Outputs
 
 | Output | Description |
 | --- | --- |
-| `errors` | Number of error-severity findings. |
-| `warnings` | Number of warning-severity findings. |
+| `errors` | Number of error-severity findings not accepted by the baseline. |
+| `warnings` | Number of warning-severity findings not accepted by the baseline. |
 | `enums` | Number of `#[contracterror]` enums discovered. |
+| `baseline-accepted` | Number of findings accepted by the baseline. |
+| `baseline-stale` | Number of baseline entries that no longer match a finding. |
 
 ## Reserving a code block per contract
 
@@ -87,7 +97,7 @@ the action enforces it:
 ```
 
 ```yaml
-      - uses: codepacct/codepact-action@1910cd458af1677d71a67cfa938fd6c42974acad
+      - uses: codepacct/codepact-action@v1
         with:
           paths: contracts/
           config: codepact.config.json
@@ -100,7 +110,7 @@ Generate a Markdown table of every error code in the workspace and keep it in
 the repository, so integrators have something to read:
 
 ```yaml
-      - uses: codepacct/codepact-action@1910cd458af1677d71a67cfa938fd6c42974acad
+      - uses: codepacct/codepact-action@v1
         with:
           paths: contracts/
           markdown-out: docs/ERROR_CODES.md
@@ -108,10 +118,48 @@ the repository, so integrators have something to read:
 
 ## Adopting it on a codebase that already has collisions
 
-Start with `fail-on-findings: false`. You get the annotations and the registry
-without a red build, which gives you something to fix against instead of a
-reason to delete the workflow. A proper baseline file is
-[planned in `codepact-core`](https://github.com/codepacct/codepact-core/issues/1).
+A baseline records the findings you have decided to live with for now, so the
+build can go green while new findings still fail it.
+
+Generate the baseline once, in a workflow you trigger by hand:
+
+```yaml
+name: Record Codepact baseline
+
+on: workflow_dispatch
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: codepacct/codepact-action@v1
+        with:
+          paths: contracts/
+          write-baseline: codepact.baseline.json
+          annotate: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codepact-baseline
+          path: codepact.baseline.json
+```
+
+Download the artifact, commit `codepact.baseline.json`, then pass it on every
+pull request:
+
+```yaml
+      - uses: codepacct/codepact-action@v1
+        with:
+          paths: contracts/
+          baseline: codepact.baseline.json
+          strict: true
+```
+
+The baseline matches a stable identity, not a line number, so moving code does
+not resurface an accepted finding. Changing what a finding means does. Entries
+that no longer match are reported as stale, which tells you when to shrink the
+file. `write-baseline` refuses to overwrite an existing file, so remove or
+rename the old one before recording a new baseline.
 
 ## How it works
 
@@ -120,14 +168,16 @@ run with no toolchain. It ignores anything inside comments, string literals, raw
 strings and character literals, so an attribute mentioned in a doc comment is
 never mistaken for a real declaration.
 
-The parser modules are vendored from `codepact-core` as readable CommonJS rather
-than a minified bundle. See [VENDORING.md](VENDORING.md) for why, and for the
-rules that keep the copy from diverging.
+The parser, analysis and baseline modules are vendored from `codepact-core` as
+readable CommonJS rather than a minified bundle. See
+[VENDORING.md](VENDORING.md) for why, and for the rules that keep the copy from
+diverging.
 
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Every change lands through a pull
-request, including the maintainer's own.
+request, including the maintainer's own. Unit tests run on Node 20 and 22 on
+Linux, Windows and macOS.
 
 ## License
 

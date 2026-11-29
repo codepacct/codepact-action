@@ -56,11 +56,18 @@ test("unmatched glob is an execution error", () => workspace((root) => {
 	assert.match(result.stdout, /did not match any paths/)
 }))
 
-test("globstar skips generated directories and symbolic links", () => workspace((root) => {
+test("globstar skips generated directories and symbolic links where supported", () => workspace((root) => {
 	const ignored = path.join(root, "contracts", "target")
 	fs.mkdirSync(ignored)
 	fs.writeFileSync(path.join(ignored, "bad.rs"), "#[contracterror] enum Bad { A = 100 }")
-	fs.symlinkSync(path.join(root, "contracts"), path.join(root, "contracts", "cycle"), "dir")
+
+	// Creating a symlink needs a privilege Windows runners do not grant by
+	// default. The generated-directory assertion still runs either way.
+	try {
+		fs.symlinkSync(path.join(root, "contracts"), path.join(root, "contracts", "cycle"), "dir")
+	} catch (error) {
+		if (error.code !== "EPERM" && error.code !== "EACCES") throw error
+	}
 	for (const pattern of ["contracts/**/*.rs", "contracts/**", "contracts"]) {
 		const result = run(root, pattern)
 		assert.equal(result.status, 0, result.stdout || String(result.error))
