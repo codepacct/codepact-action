@@ -179,6 +179,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Every change lands through a pull
 request, including the maintainer's own. Unit tests run on Node 20 and 22 on
 Linux, Windows and macOS.
 
+This repository participates in Stellar Wave. Issues added to the program carry
+the Wave label, and each issue states its scope, acceptance criteria and
+verification command.
+
 ## License
 
 [MIT](LICENSE)
