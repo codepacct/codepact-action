@@ -130,3 +130,21 @@ test("execution errors always exit 2 even when fail-on-findings is false", () =>
 	assert.equal(badConfig.result.status, 2)
 	assert.match(badConfig.result.stdout, /Could not read config/)
 })
+
+test("conflicting baseline inputs fail before a missing scan path is read", () => {
+	const run = runAction({
+		INPUT_PATHS: "does-not-exist",
+		INPUT_BASELINE: "accepted.json",
+		"INPUT_WRITE-BASELINE": "new.json",
+		useMarkdownOut: true,
+	})
+
+	assert.equal(run.result.status, 2, run.result.stdout)
+	assert.equal(
+		run.result.stdout,
+		'::error title=Codepact::Inputs "baseline" and "write-baseline" cannot be combined.\n',
+	)
+	assert.deepEqual(run.outputs, {})
+	assert.equal(run.summary, "")
+	assert.equal(run.markdownOut, null)
+})
