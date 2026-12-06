@@ -45,41 +45,10 @@ release; the full commit is visible in the tag.
 | `range-overlap` | warning | Two enums are growing toward each other with no reserved gap. |
 | `implicit-discriminant` | warning | A variant has no explicit code, so inserting a line above it silently renumbers it. |
 
-## Inputs
+## Inputs and outputs
 
-| Input | Default | Description |
-| --- | --- | --- |
-| `paths` | `.` | Space or newline separated paths or glob patterns to scan. |
-| `config` | _none_ | Path to a `codepact.config.json` declaring per-enum ranges and ignored rules. |
-| `baseline` | _none_ | Path to a baseline of accepted findings. Only findings absent from it fail the build. |
-| `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
-| `strict` | `false` | Treat warnings as failures. |
-| `annotate` | `true` | Emit GitHub annotations on the diff. |
-| `summary` | `true` | Write the registry table to the job summary. |
-| `markdown-out` | _none_ | Also write the Markdown registry to this file. |
-| `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
-
-`paths` accepts `*` and `?` within a path component and `**` for zero or more
-directories, for example `contracts/*/src` or `contracts/**/*.rs`. Each glob
-must match at least one path; a missing literal or unmatched glob fails the job.
-Wildcard-matched entries and nested directory scans do not follow symbolic links;
-an explicitly supplied symlink is still supported. Recursive matches skip
-`.git`, `node_modules`, `target`, `dist`, and `build` directories. Overlapping
-paths are scanned only once.
-
-`baseline` and `write-baseline` cannot be combined. A malformed baseline, a
-duplicate identity, or an identity for an unknown rule fails the run instead of
-being ignored.
-
-## Outputs
-
-| Output | Description |
-| --- | --- |
-| `errors` | Number of error-severity findings not accepted by the baseline. |
-| `warnings` | Number of warning-severity findings not accepted by the baseline. |
-| `enums` | Number of `#[contracterror]` enums discovered. |
-| `baseline-accepted` | Number of findings accepted by the baseline. |
-| `baseline-stale` | Number of baseline entries that no longer match a finding. |
+See the [input and output reference](docs/INPUTS.md) for every option, default,
+example, output and failure mode.
 
 ## Reserving a code block per contract
 
