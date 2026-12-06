@@ -179,9 +179,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Every change lands through a pull
 request, including the maintainer's own. Unit tests run on Node 20 and 22 on
 Linux, Windows and macOS.
 
-This repository participates in Stellar Wave. Issues added to the program carry
-the Wave label, and each issue states its scope, acceptance criteria and
-verification command.
+This repository is prepared for Stellar Wave but is not enrolled yet. Issues
+labelled `wave` are candidates for a future round. They are not part of the
+official program, and no Wave points or rewards apply until the repository is
+approved and the Drips bot labels issues `Stellar Wave`. See
+[`docs/WAVE.md`](docs/WAVE.md) for the current status and the application
+checklist.
 
 ## License
 
