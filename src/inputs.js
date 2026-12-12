@@ -26,6 +26,16 @@ function booleanInput(name, fallback, env) {
 	)
 }
 
+// A non-negative whole number, or null when the input is empty (no limit).
+function limitInput(name, env) {
+	const value = rawInput(name, env)
+	if (value === "") return null
+	if (!/^\d+$/.test(value)) {
+		throw new Error('Input "' + name + '" must be a whole number of 0 or more, received "' + value + '".')
+	}
+	return Number(value)
+}
+
 function pathsInput(env) {
 	const value = rawInput("paths", env)
 	if (value === "") return ["."]
@@ -44,9 +54,10 @@ function readOptions(env) {
 		markdownOut: rawInput("markdown-out", env),
 		strict: booleanInput("strict", false, env),
 		annotate: booleanInput("annotate", true, env),
+		maxAnnotations: limitInput("max-annotations", env),
 		summary: booleanInput("summary", true, env),
 		failOnFindings: booleanInput("fail-on-findings", true, env),
 	}
 }
 
-module.exports = { rawInput, booleanInput, pathsInput, readOptions }
+module.exports = { rawInput, booleanInput, limitInput, pathsInput, readOptions }

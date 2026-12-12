@@ -1,7 +1,7 @@
 const test = require("node:test")
 const assert = require("node:assert/strict")
 
-const { rawInput, booleanInput, pathsInput, readOptions } = require("../src/inputs.js")
+const { rawInput, booleanInput, limitInput, pathsInput, readOptions } = require("../src/inputs.js")
 
 test("dashed input names use the runner's hyphenated environment key", () => {
 	assert.equal(rawInput("markdown-out", { "INPUT_MARKDOWN-OUT": "registry.md" }), "registry.md")
@@ -57,7 +57,18 @@ test("readOptions applies every documented default", () => {
 		markdownOut: "",
 		strict: false,
 		annotate: true,
+		maxAnnotations: null,
 		summary: true,
 		failOnFindings: true,
 	})
+})
+
+test("limit inputs are empty for no limit, or a whole number of 0 or more", () => {
+	assert.equal(limitInput("max-annotations", {}), null)
+	assert.equal(limitInput("max-annotations", { "INPUT_MAX-ANNOTATIONS": " 25 " }), 25)
+	assert.equal(limitInput("max-annotations", { "INPUT_MAX-ANNOTATIONS": "0" }), 0)
+	assert.throws(() => limitInput("max-annotations", { "INPUT_MAX-ANNOTATIONS": "-1" }), /whole number/)
+	assert.throws(() => limitInput("max-annotations", { "INPUT_MAX-ANNOTATIONS": "2.5" }), /whole number/)
+	assert.throws(() => limitInput("max-annotations", { "INPUT_MAX-ANNOTATIONS": "lots" }), /whole number/)
+	assert.equal(readOptions({}).maxAnnotations, null)
 })
