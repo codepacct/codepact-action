@@ -50,6 +50,23 @@ test("globstar matches zero and multiple directory levels without duplicate scan
 	assert.match(result.stdout, /scanned 3 enum/)
 }))
 
+test("globstar matches a file zero, one and two directories below the prefix", () => workspace((root) => {
+	fs.writeFileSync(path.join(root, "contracts", "top.rs"), "#[contracterror]\nenum Top { A = 300 }")
+	fs.writeFileSync(path.join(root, "contracts", "alpha", "one-deep.rs"), "#[contracterror]\nenum OneDeep { A = 301 }")
+
+	const paths = expandPath(path.join(root, "contracts", "**", "*.rs")).map((entry) => path.relative(root, entry)).sort()
+	assert.deepEqual(paths, [
+		path.join("contracts", "alpha", "one-deep.rs"),
+		path.join("contracts", "alpha", "src", "error.rs"),
+		path.join("contracts", "beta", "src", "error.rs"),
+		path.join("contracts", "top.rs"),
+	])
+
+	const result = run(root, "contracts/**/*.rs")
+	assert.equal(result.status, 0, result.stdout)
+	assert.match(result.stdout, /scanned 4 enum/)
+}))
+
 test("unmatched glob is an execution error", () => workspace((root) => {
 	const result = run(root, "contracts/missing*/src")
 	assert.equal(result.status, 2)
