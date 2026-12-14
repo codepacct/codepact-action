@@ -75,6 +75,7 @@ being ignored.
 
 | Output | Description |
 | --- | --- |
+| `version` | Commit of `codepact-core` this action vendors. |
 | `errors` | Number of error-severity findings not accepted by the baseline. |
 | `warnings` | Number of warning-severity findings not accepted by the baseline. |
 | `enums` | Number of `#[contracterror]` enums discovered. |

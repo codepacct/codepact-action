@@ -45,6 +45,8 @@ inputs:
     default: 'true'
 
 outputs:
+  version:
+    description: 'Commit of codepact-core this action vendors, so a result names its analyzer revision.'
   errors:
     description: 'Number of error-severity findings.'
   warnings:

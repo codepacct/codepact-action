@@ -20,6 +20,7 @@ const { createBaseline, compareBaseline } = require("./baseline.js")
 const { toAnnotations } = require("./annotate.js")
 const { toMarkdown } = require("./registry.js")
 const { readOptions } = require("./inputs.js")
+const { VENDORED_CORE_COMMIT } = require("./version.js")
 const { expandPath } = require("./glob.js")
 
 const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "target", "dist", "build"])
@@ -172,6 +173,7 @@ function run() {
 	}
 	if (options.markdownOut !== "") fs.writeFileSync(options.markdownOut, markdown + "\n")
 
+	setOutput("version", VENDORED_CORE_COMMIT)
 	setOutput("errors", counts.errors)
 	setOutput("warnings", counts.warnings)
 	setOutput("enums", enums.length)
