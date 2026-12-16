@@ -69,6 +69,9 @@ function appendSummary(markdown) {
 
 function run() {
 	const options = readOptions()
+	if (options.baseline && options.writeBaseline) {
+		throw new Error('Inputs "baseline" and "write-baseline" cannot be combined.')
+	}
 
 	let config = {}
 	if (options.config !== "") {
@@ -101,10 +104,6 @@ function run() {
 
 	let findings = analyze(enums, config)
 	let baselineStatus = null
-
-	if (options.baseline !== "" && options.writeBaseline !== "") {
-		throw new Error('Inputs "baseline" and "write-baseline" cannot be combined.')
-	}
 
 	if (options.writeBaseline !== "") {
 		const baseline = createBaseline(findings)
