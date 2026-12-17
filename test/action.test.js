@@ -130,3 +130,31 @@ test("execution errors always exit 2 even when fail-on-findings is false", () =>
 	assert.equal(badConfig.result.status, 2)
 	assert.match(badConfig.result.stdout, /Could not read config/)
 })
+
+test("max-annotations keeps the first annotations in order and counts the rest as left out", () => {
+	const everything = runAction({ INPUT_PATHS: "examples/broken", INPUT_ANNOTATE: "true" })
+	const allLines = everything.result.stdout.split("\n").filter((line) => /^::(error|warning) file=/.test(line))
+	assert.equal(allLines.length, 3)
+	assert.doesNotMatch(everything.result.stdout, /left out/)
+
+	const capped = runAction({ INPUT_PATHS: "examples/broken", INPUT_ANNOTATE: "true", "INPUT_MAX-ANNOTATIONS": "1" })
+	const cappedLines = capped.result.stdout.split("\n").filter((line) => /^::(error|warning) file=/.test(line))
+	assert.deepEqual(cappedLines, allLines.slice(0, 1))
+	assert.match(capped.result.stdout, /::notice title=Codepact::2 annotation\(s\) left out because max-annotations is 1/)
+	assert.match(capped.summary, /2 annotation\(s\) were left out because max-annotations is 1/)
+	assert.equal(capped.result.status, 1, "the exit code still reflects every finding")
+	assert.deepEqual(capped.outputs, everything.outputs, "outputs still count every finding")
+
+	const none = runAction({ INPUT_PATHS: "examples/broken", INPUT_ANNOTATE: "true", "INPUT_MAX-ANNOTATIONS": "0" })
+	assert.equal(none.result.stdout.split("\n").filter((line) => /^::(error|warning) file=/.test(line)).length, 0)
+	assert.match(none.result.stdout, /3 annotation\(s\) left out/)
+
+	const roomy = runAction({ INPUT_PATHS: "examples/broken", INPUT_ANNOTATE: "true", "INPUT_MAX-ANNOTATIONS": "50" })
+	assert.doesNotMatch(roomy.result.stdout, /left out/)
+})
+
+test("a max-annotations value that is not a whole number is an execution error", () => {
+	const run = runAction({ INPUT_PATHS: "examples/broken", "INPUT_MAX-ANNOTATIONS": "-3" })
+	assert.equal(run.result.status, 2)
+	assert.match(run.result.stdout, /max-annotations/)
+})

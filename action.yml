@@ -31,6 +31,10 @@ inputs:
     description: 'Emit GitHub annotations so findings appear on the diff.'
     required: false
     default: 'true'
+  max-annotations:
+    description: 'Emit at most this many annotations, in report order, and say how many were left out. Counts, outputs and the exit code still cover every finding. Empty means no limit.'
+    required: false
+    default: ''
   summary:
     description: 'Write a registry table to the job summary.'
     required: false

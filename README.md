@@ -55,6 +55,7 @@ release; the full commit is visible in the tag.
 | `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
 | `strict` | `false` | Treat warnings as failures. |
 | `annotate` | `true` | Emit GitHub annotations on the diff. |
+| `max-annotations` | _none_ | Emit at most this many annotations, in report order, and say how many were left out. Counts, outputs and the exit code still cover every finding. Empty means no limit. |
 | `summary` | `true` | Write the registry table to the job summary. |
 | `markdown-out` | _none_ | Also write the Markdown registry to this file. |
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |

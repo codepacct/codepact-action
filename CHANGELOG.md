@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
-No unreleased changes.
+### Added
+
+- `max-annotations` input. Caps the annotations emitted, in report order, and
+  says how many were left out. Counts, outputs and the exit code still include
+  every finding.
 
 ## [0.2.0] - 2026-11-29
 

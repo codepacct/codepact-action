@@ -128,9 +128,22 @@ function run() {
 		.flatMap((declaration) => declaration.variants)
 		.filter((variant) => variant.valueState === "unresolved").length
 
+	let omittedAnnotations = 0
 	if (options.annotate) {
-		for (const annotation of toAnnotations(findings)) {
+		const annotations = toAnnotations(findings)
+		const emitted = options.maxAnnotations === null ? annotations : annotations.slice(0, options.maxAnnotations)
+		for (const annotation of emitted) {
 			process.stdout.write(annotation + "\n")
+		}
+		omittedAnnotations = annotations.length - emitted.length
+		if (omittedAnnotations > 0) {
+			process.stdout.write(
+				"::notice title=Codepact::" +
+					omittedAnnotations +
+					" annotation(s) left out because max-annotations is " +
+					options.maxAnnotations +
+					". The counts and the exit code still include them.\n",
+			)
 		}
 	}
 
@@ -169,6 +182,9 @@ function run() {
 	if (options.summary) {
 		appendSummary(markdown)
 		if (baselineLine !== "") appendSummary(baselineLine)
+		if (omittedAnnotations > 0) {
+			appendSummary(omittedAnnotations + " annotation(s) were left out because max-annotations is " + options.maxAnnotations + ".")
+		}
 	}
 	if (options.markdownOut !== "") fs.writeFileSync(options.markdownOut, markdown + "\n")
 
