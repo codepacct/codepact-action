@@ -130,3 +130,93 @@ test("execution errors always exit 2 even when fail-on-findings is false", () =>
 	assert.equal(badConfig.result.status, 2)
 	assert.match(badConfig.result.stdout, /Could not read config/)
 })
+
+// ── compareBaseline: unknown rule id rejection (issue #66) ───────────────────
+
+test("baseline with a fully unknown rule id exits 2 and names the offending rule", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-badrule-"))
+	try {
+		fs.writeFileSync(
+			path.join(dir, "input.rs"),
+			"#[contracterror]\npub enum Good { A = 100, B = 101 }\n",
+		)
+		const baseline = {
+			version: 1,
+			findings: [["nonexistent-rule", "input.rs", "Good", "A", "100"]],
+		}
+		fs.writeFileSync(path.join(dir, "baseline.json"), JSON.stringify(baseline))
+
+		const run = runAction(
+			{
+				INPUT_PATHS: "input.rs",
+				INPUT_BASELINE: "baseline.json",
+				"INPUT_FAIL-ON-FINDINGS": "false",
+			},
+			dir,
+		)
+
+		assert.equal(run.result.status, 2, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /nonexistent-rule/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("baseline with a mistyped rule id exits 2 and names the offending rule", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-typorule-"))
+	try {
+		fs.writeFileSync(
+			path.join(dir, "input.rs"),
+			"#[contracterror]\npub enum Good { A = 100, B = 101 }\n",
+		)
+		// "duplicate-discriminannt" is a one-letter typo of the real rule id
+		const baseline = {
+			version: 1,
+			findings: [["duplicate-discriminannt", "input.rs", "Good", "A", "100"]],
+		}
+		fs.writeFileSync(path.join(dir, "baseline.json"), JSON.stringify(baseline))
+
+		const run = runAction(
+			{
+				INPUT_PATHS: "input.rs",
+				INPUT_BASELINE: "baseline.json",
+				"INPUT_FAIL-ON-FINDINGS": "false",
+			},
+			dir,
+		)
+
+		assert.equal(run.result.status, 2, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /duplicate-discriminannt/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("baseline with a valid identity compares normally and accepts the finding", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-validrule-"))
+	try {
+		// Source with one duplicate-discriminant finding
+		const source = "#[contracterror]\npub enum Clash { A = 100, B = 100 }\n"
+		fs.writeFileSync(path.join(dir, "input.rs"), source)
+
+		// Build a baseline that accepts the finding via the action's write-baseline path
+		const write = runAction({ INPUT_PATHS: "input.rs", "INPUT_WRITE-BASELINE": "baseline.json" }, dir)
+		assert.equal(write.result.status, 0, write.result.stdout + write.result.stderr)
+
+		// Now compare: the accepted finding should be suppressed, so no failures
+		const compare = runAction(
+			{
+				INPUT_PATHS: "input.rs",
+				INPUT_BASELINE: "baseline.json",
+				INPUT_STRICT: "true",
+				"INPUT_FAIL-ON-FINDINGS": "true",
+			},
+			dir,
+		)
+
+		assert.equal(compare.result.status, 0, compare.result.stdout + compare.result.stderr)
+		assert.match(compare.result.stdout, /Baseline: 1 accepted, 0 stale/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})

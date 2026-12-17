@@ -20,10 +20,13 @@ function validateIdentity(identity) {
 	if (
 		!Array.isArray(identity) ||
 		identity.length < 3 ||
-		identity.some((part) => typeof part !== "string" || part.length === 0) ||
-		!knownRules.has(identity[0])
+		identity.some((part) => typeof part !== "string" || part.length === 0)
 	) {
-		throw new Error("Invalid baseline finding identity")
+		throw new Error("Invalid baseline finding identity: " + JSON.stringify(identity))
+	}
+
+	if (!knownRules.has(identity[0])) {
+		throw new Error('Invalid baseline finding identity: unknown rule id "' + identity[0] + '"')
 	}
 }
 
