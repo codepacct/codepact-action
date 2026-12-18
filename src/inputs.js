@@ -7,6 +7,8 @@
  * contract repositories that have no JavaScript toolchain.
  */
 
+const fs = require("node:fs")
+
 function rawInput(name, env) {
 	const source = env || process.env
 	const key = "INPUT_" + name.replace(/ /g, "_").toUpperCase()
@@ -36,8 +38,19 @@ function pathsInput(env) {
 }
 
 function readOptions(env) {
+	const paths = pathsInput(env)
+	const pathsFile = rawInput("paths-file", env)
+	if (pathsFile) {
+		let contents
+		try {
+			contents = fs.readFileSync(pathsFile, "utf8")
+		} catch (error) {
+			throw new Error('Could not read paths-file "' + pathsFile + '": ' + error.message)
+		}
+		paths.push(...contents.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#")))
+	}
 	return {
-		paths: pathsInput(env),
+		paths,
 		config: rawInput("config", env),
 		baseline: rawInput("baseline", env),
 		writeBaseline: rawInput("write-baseline", env),

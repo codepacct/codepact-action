@@ -65,3 +65,26 @@ test("readOptions applies every documented default", () => {
 		failOnFindings: true,
 	})
 })
+
+
+test("paths-file appends individual trimmed lines, ignoring blank lines and comments", () => {
+	const fs = require("node:fs")
+	const os = require("node:os")
+	const path = require("node:path")
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-paths-"))
+	try {
+		const file = path.join(dir, "paths.txt")
+		fs.writeFileSync(file, "# comment\r\n contracts/a \r\n\r\n  # comment\r\ndir with spaces/*.rs\r\n")
+		assert.deepEqual(readOptions({ INPUT_PATHS: "src/ lib/", "INPUT_PATHS-FILE": file }).paths,
+			["src/", "lib/", "contracts/a", "dir with spaces/*.rs"])
+		assert.deepEqual(readOptions({ "INPUT_PATHS-FILE": file }).paths,
+			[".", "contracts/a", "dir with spaces/*.rs"])
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("paths-file read failures name the file", () => {
+	assert.throws(() => readOptions({ "INPUT_PATHS-FILE": "no-such-codepact-paths.txt" }),
+		/Could not read paths-file "no-such-codepact-paths.txt"/)
+})

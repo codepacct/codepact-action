@@ -50,6 +50,7 @@ release; the full commit is visible in the tag.
 | Input | Default | Description |
 | --- | --- | --- |
 | `paths` | `.` | Space or newline separated paths or glob patterns to scan. |
+| `paths-file` | empty | File with one additional path or glob per line. |
 | `config` | _none_ | Path to a `codepact.config.json` declaring per-enum ranges and ignored rules. |
 | `baseline` | _none_ | Path to a baseline of accepted findings. Only findings absent from it fail the build. |
 | `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
@@ -58,6 +59,8 @@ release; the full commit is visible in the tag.
 | `summary` | `true` | Write the registry table to the job summary. |
 | `markdown-out` | _none_ | Also write the Markdown registry to this file. |
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
+
+`paths-file` is read relative to the workspace. Blank lines and lines starting with `#` (after trimming whitespace) are ignored; other lines are appended to `paths` as individual paths, including spaces within a line. The default `paths: .` still applies unless overridden.
 
 `paths` accepts `*` and `?` within a path component and `**` for zero or more
 directories, for example `contracts/*/src` or `contracts/**/*.rs`. Each glob

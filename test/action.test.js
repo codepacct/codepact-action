@@ -97,6 +97,7 @@ test("duplicate literal and overlapping glob paths scan one file once", () => {
 
 	assert.equal(single.result.status, 1, single.result.stdout)
 	assert.deepEqual(single.outputs, {
+		version: VENDORED_CORE_COMMIT,
 		errors: "1",
 		warnings: "1",
 		enums: "1",
@@ -177,5 +178,22 @@ test("conflicting baseline inputs fail before config or scan paths are read", ()
 		assert.deepEqual(run.outputs, {}, name)
 		assert.equal(run.summary, "", name)
 		assert.equal(run.markdownOut, null, name)
+	}
+})
+
+test("paths-file is read from the workspace and its paths are scanned", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-paths-"))
+	try {
+		fs.mkdirSync(path.join(dir, "dir with spaces"))
+		fs.writeFileSync(path.join(dir, "dir with spaces", "error.rs"), "#[contracterror]\npub enum Error { A = 100 }\n")
+		fs.writeFileSync(path.join(dir, "scan.txt"), "# generated paths\ndir with spaces/error.rs\n")
+		const run = runAction({ INPUT_PATHS: ".", "INPUT_PATHS-FILE": "scan.txt" }, dir)
+		assert.equal(run.result.status, 0, run.result.stdout + run.result.stderr)
+		assert.equal(run.outputs.enums, "1")
+		const missing = runAction({ "INPUT_PATHS-FILE": "missing-list.txt" }, dir)
+		assert.notEqual(missing.result.status, 0)
+		assert.match(missing.result.stdout + missing.result.stderr, /missing-list\.txt/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })

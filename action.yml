@@ -11,6 +11,10 @@ inputs:
     description: 'Space separated paths or * and ** glob patterns to scan for Rust sources.'
     required: false
     default: '.'
+  paths-file:
+    description: 'File containing one additional scan path per line; lines beginning with # are ignored.'
+    required: false
+    default: ''
   config:
     description: 'Path to a codepact.config.json declaring per-enum ranges and ignored rules.'
     required: false
