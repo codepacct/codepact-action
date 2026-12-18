@@ -68,4 +68,4 @@ function expandPath(pattern) {
 	return [...matches].sort()
 }
 
-module.exports = { expandPath }
+module.exports = { expandPath, hasWildcard, SKIPPED_DIRECTORIES }

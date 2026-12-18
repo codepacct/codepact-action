@@ -102,3 +102,39 @@ test("GitHub's hyphenated fail-on-findings input enables soft mode", () => works
 	assert.equal(result.status, 0, result.stdout)
 	assert.match(result.stdout, /1 error/)
 }))
+
+test("literal skipped directory fails with exit 2 and names path and skipped directory", () => workspace((root) => {
+	const targetDir = path.join(root, "target")
+	fs.mkdirSync(targetDir)
+	fs.writeFileSync(path.join(targetDir, "bad.rs"), "#[contracterror]\nenum Bad { A = 100 }")
+
+	const direct = run(root, "target")
+	assert.equal(direct.status, 2)
+	assert.match(direct.stdout, /target/)
+	assert.match(direct.stdout, /no Rust files after skipping/)
+
+	const wrapper = path.join(root, "only-skipped")
+	fs.mkdirSync(path.join(wrapper, "build"), { recursive: true })
+	fs.writeFileSync(path.join(wrapper, "build", "bad.rs"), "#[contracterror]\nenum Bad { A = 100 }")
+
+	const nested = run(root, "only-skipped")
+	assert.equal(nested.status, 2)
+	assert.match(nested.stdout, /only-skipped/)
+	assert.match(nested.stdout, /build/)
+}))
+
+test("empty workspace passed as dot still exits 0", () => {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-empty-"))
+	try {
+		const empty = run(root, ".")
+		assert.equal(empty.status, 0, empty.stdout)
+		assert.match(empty.stdout, /scanned 0 enum/)
+
+		fs.mkdirSync(path.join(root, "target"))
+		const onlyTarget = run(root, ".")
+		assert.equal(onlyTarget.status, 0, onlyTarget.stdout)
+		assert.match(onlyTarget.stdout, /scanned 0 enum/)
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true })
+	}
+})

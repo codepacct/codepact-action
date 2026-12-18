@@ -21,12 +21,11 @@ const { toAnnotations } = require("./annotate.js")
 const { toMarkdown } = require("./registry.js")
 const { readOptions } = require("./inputs.js")
 const { VENDORED_CORE_COMMIT } = require("./version.js")
-const { expandPath } = require("./glob.js")
-
-const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "target", "dist", "build"])
+const { expandPath, hasWildcard, SKIPPED_DIRECTORIES } = require("./glob.js")
 
 function collectRustFiles(root) {
 	const found = []
+	const skipped = new Set()
 	const stack = [root]
 
 	while (stack.length > 0) {
@@ -43,8 +42,16 @@ function collectRustFiles(root) {
 		}
 
 		if (stats.isDirectory()) {
+			const name = path.basename(path.resolve(current))
+			if (path.normalize(current) !== "." && SKIPPED_DIRECTORIES.has(name)) {
+				skipped.add(name)
+				continue
+			}
 			for (const entry of fs.readdirSync(current)) {
-				if (SKIPPED_DIRECTORIES.has(entry)) continue
+				if (SKIPPED_DIRECTORIES.has(entry)) {
+					skipped.add(entry)
+					continue
+				}
 				stack.push(path.join(current, entry))
 			}
 			continue
@@ -53,7 +60,7 @@ function collectRustFiles(root) {
 		if (current.endsWith(".rs")) found.push(current)
 	}
 
-	return found.sort()
+	return { files: found.sort(), skipped: [...skipped].sort() }
 }
 
 function setOutput(name, value) {
@@ -86,8 +93,21 @@ function run() {
 	const enums = []
 	const seenFiles = new Set()
 	for (const pattern of options.paths) {
+		const isLiteral = !hasWildcard(pattern)
 		for (const target of expandPath(pattern)) {
-			for (const file of collectRustFiles(target)) {
+			const { files, skipped } = collectRustFiles(target)
+			if (isLiteral && path.normalize(pattern) !== "." && files.length === 0 && skipped.length > 0) {
+				throw new Error(
+					'Path "' +
+						pattern +
+						'" contains no Rust files after skipping ignored director' +
+						(skipped.length === 1 ? "y" : "ies") +
+						": " +
+						skipped.join(", ") +
+						".",
+				)
+			}
+			for (const file of files) {
 				const absolute = path.resolve(file)
 				if (seenFiles.has(absolute)) continue
 				seenFiles.add(absolute)
