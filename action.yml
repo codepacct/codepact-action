@@ -8,39 +8,39 @@ branding:
 
 inputs:
   paths:
-    description: 'Space separated paths or * and ** glob patterns to scan for Rust sources.'
+    description: 'Paths or globs to scan for Rust sources, e.g. contracts/**/*.rs. An unmatched glob causes an execution error.'
     required: false
     default: '.'
   config:
-    description: 'Path to a codepact.config.json declaring per-enum ranges and ignored rules.'
+    description: 'JSON config path for per-enum ranges and ignored rules, e.g. codepact.config.json. Unreadable or invalid JSON causes an execution error.'
     required: false
     default: ''
   baseline:
-    description: 'Path to a baseline file of accepted findings. Only findings absent from the baseline fail the build.'
+    description: 'Path to a baseline of accepted findings, e.g. codepact.baseline.json. Cannot be combined with write-baseline.'
     required: false
     default: ''
   write-baseline:
-    description: 'Path to write the current findings as an accepted baseline. The run reports but does not fail.'
+    description: 'Create a baseline at this path, e.g. codepact.baseline.json. Does not fail on findings; refuses to overwrite an existing file.'
     required: false
     default: ''
   strict:
-    description: 'Treat warnings as failures.'
+    description: 'Treat warnings as failures (true or false).'
     required: false
     default: 'false'
   annotate:
-    description: 'Emit GitHub annotations so findings appear on the diff.'
+    description: 'Emit GitHub annotations so findings appear on the diff (true or false).'
     required: false
     default: 'true'
   summary:
-    description: 'Write a registry table to the job summary.'
+    description: 'Write a registry table to the job summary (true or false).'
     required: false
     default: 'true'
   markdown-out:
-    description: 'Optional file path to write the Markdown error-code registry to.'
+    description: 'Optional file path for a Markdown registry, e.g. docs/ERROR_CODES.md.'
     required: false
     default: ''
   fail-on-findings:
-    description: 'Set to false to report findings without failing the build.'
+    description: 'Fail on findings when true; use false to report without failing for findings.'
     required: false
     default: 'true'
 
