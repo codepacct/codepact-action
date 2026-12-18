@@ -197,3 +197,74 @@ test("paths-file is read from the workspace and its paths are scanned", () => {
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+// ── GITHUB_STEP_SUMMARY append tests (issue #41) ─────────────────────────────
+
+test("action appends to GITHUB_STEP_SUMMARY when the file already has content", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-summary-"))
+	const summaryFile = path.join(dir, "summary.md")
+	const existingContent = "## Pre-existing workflow step\n\nSome prior output.\n"
+	fs.writeFileSync(summaryFile, existingContent)
+	try {
+		// runAction spreads extraEnv last, so GITHUB_STEP_SUMMARY is overridden.
+		runAction({
+			INPUT_PATHS: "examples/clean",
+			GITHUB_STEP_SUMMARY: summaryFile,
+		})
+		const after = fs.readFileSync(summaryFile, "utf8")
+		// The existing content must still be present.
+		assert.ok(after.includes(existingContent.trim()), "pre-existing content was removed (overwrite regression)")
+		// The Codepact table must appear after the existing content.
+		const existingEnd = after.indexOf(existingContent.trim()) + existingContent.trim().length
+		const codepactStart = after.indexOf("No issues found.")
+		assert.ok(codepactStart !== -1, "Codepact summary not found in file")
+		assert.ok(
+			codepactStart > existingEnd,
+			"Codepact summary appears before pre-existing content (ordering regression)",
+		)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("action appends Codepact table after existing content (ordering)", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-summary-"))
+	const summaryFile = path.join(dir, "summary.md")
+	const existingContent = "# CI Pipeline Summary\n\nBuild passed.\n"
+	fs.writeFileSync(summaryFile, existingContent)
+	try {
+		runAction({
+			INPUT_PATHS: "examples/clean",
+			GITHUB_STEP_SUMMARY: summaryFile,
+		})
+		const after = fs.readFileSync(summaryFile, "utf8")
+		const existingIndex = after.indexOf("Build passed.")
+		const codepactIndex = after.indexOf("No issues found.")
+		assert.ok(existingIndex !== -1, "pre-existing content missing")
+		assert.ok(codepactIndex !== -1, "Codepact output missing")
+		assert.ok(
+			existingIndex < codepactIndex,
+			`Expected existing content (pos ${existingIndex}) before Codepact output (pos ${codepactIndex})`,
+		)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("action does not write to GITHUB_STEP_SUMMARY when summary input is false", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-summary-"))
+	const summaryFile = path.join(dir, "summary.md")
+	const existingContent = "## Untouched\n"
+	fs.writeFileSync(summaryFile, existingContent)
+	try {
+		runAction({
+			INPUT_PATHS: "examples/clean",
+			INPUT_SUMMARY: "false",
+			GITHUB_STEP_SUMMARY: summaryFile,
+		})
+		const after = fs.readFileSync(summaryFile, "utf8")
+		assert.equal(after, existingContent, "summary file was modified despite summary:false")
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
