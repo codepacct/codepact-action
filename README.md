@@ -71,6 +71,9 @@ paths are scanned only once.
 duplicate identity, or an identity for an unknown rule fails the run instead of
 being ignored.
 
+See [Troubleshooting](docs/TROUBLESHOOTING.md) for exact failure messages and
+fixes for common path, scan, baseline, and config problems.
+
 ## Outputs
 
 | Output | Description |
