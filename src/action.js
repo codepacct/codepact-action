@@ -17,6 +17,7 @@ const path = require("node:path")
 const { parseContractErrors } = require("./parse.js")
 const { analyze, summarize } = require("./analyze.js")
 const { createBaseline, compareBaseline } = require("./baseline.js")
+const { loadConfig } = require("./config.js")
 const { toAnnotations } = require("./annotate.js")
 const { toMarkdown } = require("./registry.js")
 const { readOptions } = require("./inputs.js")
@@ -76,11 +77,7 @@ function run() {
 
 	let config = {}
 	if (options.config !== "") {
-		try {
-			config = JSON.parse(fs.readFileSync(options.config, "utf8"))
-		} catch (error) {
-			throw new Error('Could not read config "' + options.config + '": ' + error.message)
-		}
+		config = loadConfig(options.config)
 	}
 
 	const enums = []
