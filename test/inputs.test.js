@@ -59,6 +59,7 @@ test("readOptions applies every documented default", () => {
 		baseline: "",
 		writeBaseline: "",
 		markdownOut: "",
+		sarifOut: "",
 		strict: false,
 		annotate: true,
 		summary: true,
@@ -87,4 +88,10 @@ test("paths-file appends individual trimmed lines, ignoring blank lines and comm
 test("paths-file read failures name the file", () => {
 	assert.throws(() => readOptions({ "INPUT_PATHS-FILE": "no-such-codepact-paths.txt" }),
 		/Could not read paths-file "no-such-codepact-paths.txt"/)
+})
+
+
+test("sarif-out accepts both GitHub and legacy input spellings", () => {
+	assert.equal(readOptions({ "INPUT_SARIF-OUT": " report.sarif " }).sarifOut, "report.sarif")
+	assert.equal(readOptions({ INPUT_SARIF_OUT: "legacy.sarif" }).sarifOut, "legacy.sarif")
 })

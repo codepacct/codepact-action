@@ -58,6 +58,7 @@ release; the full commit is visible in the tag.
 | `annotate` | `true` | Emit GitHub annotations on the diff. |
 | `summary` | `true` | Write the registry table to the job summary. |
 | `markdown-out` | _none_ | Also write the Markdown registry to this file. |
+| `sarif-out` | _none_ | Write reported findings as SARIF 2.1.0 for code scanning. |
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
 
 `paths-file` is read relative to the workspace. Blank lines and lines starting with `#` (after trimming whitespace) are ignored; other lines are appended to `paths` as individual paths, including spaces within a line. The default `paths: .` still applies unless overridden.
@@ -73,6 +74,30 @@ paths are scanned only once.
 `baseline` and `write-baseline` cannot be combined. A malformed baseline, a
 duplicate identity, or an identity for an unknown rule fails the run instead of
 being ignored.
+
+## Upload findings to code scanning
+
+Set `sarif-out` to write a SARIF file even when findings fail the Codepact step. The file contains findings remaining after any configured baseline is applied. Upload it in a subsequent step, including on failure:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+
+steps:
+  - uses: actions/checkout@v4
+  - uses: codepacct/codepact-action@v1
+    with:
+      paths: contracts/
+      sarif-out: codepact.sarif
+  - name: Upload Codepact SARIF
+    if: always()
+    uses: github/codeql-action/upload-sarif@v3
+    with:
+      sarif_file: codepact.sarif
+```
+
+The upload step requires the repository's code scanning permissions and a SARIF file produced by the preceding step. If Codepact fails before analysis (for example, an unreadable input), no SARIF file is produced.
 
 ## Outputs
 

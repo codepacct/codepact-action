@@ -19,6 +19,7 @@ const { analyze, summarize } = require("./analyze.js")
 const { createBaseline, compareBaseline } = require("./baseline.js")
 const { toAnnotations } = require("./annotate.js")
 const { toMarkdown } = require("./registry.js")
+const { toSarif } = require("./sarif.js")
 const { readOptions } = require("./inputs.js")
 const { VENDORED_CORE_COMMIT } = require("./version.js")
 const { expandPath } = require("./glob.js")
@@ -171,6 +172,13 @@ function run() {
 		if (baselineLine !== "") appendSummary(baselineLine)
 	}
 	if (options.markdownOut !== "") fs.writeFileSync(options.markdownOut, markdown + "\n")
+	if (options.sarifOut !== "") {
+		try {
+			fs.writeFileSync(options.sarifOut, JSON.stringify(toSarif(findings), null, 2) + "\n")
+		} catch (error) {
+			throw new Error('Could not write SARIF file "' + options.sarifOut + '": ' + error.message)
+		}
+	}
 
 	setOutput("version", VENDORED_CORE_COMMIT)
 	setOutput("errors", counts.errors)
