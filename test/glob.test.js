@@ -102,3 +102,25 @@ test("GitHub's hyphenated fail-on-findings input enables soft mode", () => works
 	assert.equal(result.status, 0, result.stdout)
 	assert.match(result.stdout, /1 error/)
 }))
+
+test("forward-slash paths work on every platform", () => workspace((root) => {
+	const literal = "contracts/alpha/src/error.rs"
+	assert.deepEqual(expandPath(literal), [literal])
+	const direct = run(root, literal)
+	assert.equal(direct.status, 0, direct.stdout + direct.stderr)
+	assert.match(direct.stdout, /scanned 1 enum/)
+	const glob = run(root, "contracts/*/src/*.rs")
+	assert.equal(glob.status, 0, glob.stdout + glob.stderr)
+	assert.match(glob.stdout, /scanned 2 enum/)
+}))
+
+test("backslash paths resolve on Windows", { skip: path.sep !== "\\" }, () => workspace((root) => {
+	const literal = "contracts\\alpha\\src\\error.rs"
+	assert.deepEqual(expandPath(literal), [literal])
+	const direct = run(root, literal)
+	assert.equal(direct.status, 0, direct.stdout + direct.stderr)
+	assert.match(direct.stdout, /scanned 1 enum/)
+	const glob = run(root, "contracts\\*\\src\\*.rs")
+	assert.equal(glob.status, 0, glob.stdout + glob.stderr)
+	assert.match(glob.stdout, /scanned 2 enum/)
+}))
