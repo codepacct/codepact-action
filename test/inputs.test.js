@@ -52,6 +52,21 @@ test("paths splits on whitespace and on newlines", () => {
 	])
 })
 
+test("paths returns each entry of a multiline YAML block scalar", () => {
+	assert.deepEqual(pathsInput({ INPUT_PATHS: "contracts/token\ncontracts/vault\nshared/" }), [
+		"contracts/token",
+		"contracts/vault",
+		"shared/",
+	])
+})
+
+test("paths drops blank lines and trims surrounding whitespace", () => {
+	assert.deepEqual(pathsInput({ INPUT_PATHS: "\n  contracts/token  \n\n\t\n  shared/\t\r\n\n" }), [
+		"contracts/token",
+		"shared/",
+	])
+})
+
 test("readOptions applies every documented default", () => {
 	assert.deepEqual(readOptions({}), {
 		paths: ["."],
