@@ -29,6 +29,20 @@ test("an unset boolean input falls back rather than silently becoming false", ()
 	assert.equal(booleanInput("annotate", true, {}), true)
 })
 
+test("boolean inputs accept 1, 0, yes and no in any case", () => {
+	for (const value of ["true", "1", "yes", "TRUE", "Yes", "YES"]) {
+		assert.equal(booleanInput("strict", false, { INPUT_STRICT: value }), true, value)
+	}
+	for (const value of ["false", "0", "no", "FALSE", "No", "NO"]) {
+		assert.equal(booleanInput("strict", true, { INPUT_STRICT: value }), false, value)
+	}
+})
+
+test("an empty or whitespace-only boolean input uses the fallback", () => {
+	assert.equal(booleanInput("annotate", true, { INPUT_ANNOTATE: "" }), true)
+	assert.equal(booleanInput("strict", false, { INPUT_STRICT: "  \n" }), false)
+})
+
 test("a misspelled boolean is rejected instead of being read as false", () => {
 	assert.throws(
 		() => booleanInput("strict", false, { INPUT_STRICT: "ture" }),
