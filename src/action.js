@@ -169,6 +169,14 @@ function run() {
 		if (baselineLine !== "") appendSummary(baselineLine)
 	}
 	if (options.markdownOut !== "") fs.writeFileSync(options.markdownOut, markdown + "\n")
+	if (options.jsonOut !== "") {
+		try {
+			const report = { enums, findings, ...(baselineStatus ? { baseline: baselineStatus } : {}) }
+			fs.writeFileSync(options.jsonOut, JSON.stringify(report, null, 2) + "\n")
+		} catch (error) {
+			throw new Error('Could not write JSON file "' + options.jsonOut + '": ' + error.message)
+		}
+	}
 	if (options.sarifOut !== "") {
 		try {
 			fs.writeFileSync(options.sarifOut, JSON.stringify(toSarif(findings), null, 2) + "\n")

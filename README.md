@@ -58,6 +58,7 @@ release; the full commit is visible in the tag.
 | `annotate` | `true` | Emit GitHub annotations on the diff. |
 | `summary` | `true` | Write the registry table to the job summary. |
 | `markdown-out` | _none_ | Also write the Markdown registry to this file. |
+| `json-out` | _none_ | Write the core-compatible JSON report to this path, relative to the working directory. |
 | `sarif-out` | _none_ | Write reported findings as SARIF 2.1.0 for code scanning. |
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
 
@@ -216,3 +217,9 @@ appreciate the time and thought behind it.
 ## License
 
 [MIT](LICENSE)
+
+### JSON report
+
+Set `json-out: codepact.json` to write a JSON report containing `enums` and
+`findings`, plus `baseline` when a baseline is used. Findings reflect any
+baseline filtering, just like the action outputs. The parent directory must exist.

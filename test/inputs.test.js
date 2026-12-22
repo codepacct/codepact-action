@@ -88,6 +88,7 @@ test("readOptions applies every documented default", () => {
 		baseline: "",
 		writeBaseline: "",
 		markdownOut: "",
+		jsonOut: "",
 		sarifOut: "",
 		strict: false,
 		annotate: true,
@@ -123,4 +124,10 @@ test("paths-file read failures name the file", () => {
 test("sarif-out accepts both GitHub and legacy input spellings", () => {
 	assert.equal(readOptions({ "INPUT_SARIF-OUT": " report.sarif " }).sarifOut, "report.sarif")
 	assert.equal(readOptions({ INPUT_SARIF_OUT: "legacy.sarif" }).sarifOut, "legacy.sarif")
+})
+
+
+test("json-out accepts GitHub and legacy input spellings", () => {
+	assert.equal(readOptions({ "INPUT_JSON-OUT": " report.json " }).jsonOut, "report.json")
+	assert.equal(readOptions({ INPUT_JSON_OUT: "legacy.json" }).jsonOut, "legacy.json")
 })

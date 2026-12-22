@@ -55,6 +55,7 @@ function readOptions(env) {
 		baseline: rawInput("baseline", env),
 		writeBaseline: rawInput("write-baseline", env),
 		markdownOut: rawInput("markdown-out", env),
+		jsonOut: rawInput("json-out", env),
 		sarifOut: rawInput("sarif-out", env),
 		strict: booleanInput("strict", false, env),
 		annotate: booleanInput("annotate", true, env),

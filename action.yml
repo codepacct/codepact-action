@@ -43,6 +43,10 @@ inputs:
     description: 'Optional file path to write the Markdown error-code registry to.'
     required: false
     default: ''
+  json-out:
+    description: 'Optional path to write the core-compatible JSON report.'
+    required: false
+    default: ''
   sarif-out:
     description: 'Optional path to write SARIF 2.1.0 results for code scanning.'
     required: false

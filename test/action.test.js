@@ -278,3 +278,31 @@ test("action does not write to GITHUB_STEP_SUMMARY when summary input is false",
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+
+test("json-out writes a core-shaped report relative to the working directory", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-json-"))
+	try {
+		fs.writeFileSync(path.join(dir, "errors.rs"), "#[contracterror]\npub enum Error { A = 100, B = 100 }\n")
+		const plain = runAction({ INPUT_PATHS: "." }, dir)
+		assert.equal(plain.result.status, 1)
+		assert.equal(fs.existsSync(path.join(dir, "report.json")), false)
+		const reportRun = runAction({ INPUT_PATHS: ".", "INPUT_JSON-OUT": "report.json" }, dir)
+		assert.equal(reportRun.result.status, 1, reportRun.result.stdout)
+		const report = JSON.parse(fs.readFileSync(path.join(dir, "report.json"), "utf8"))
+		assert.equal(report.enums.length, Number(reportRun.outputs.enums))
+		assert.equal(report.findings.filter((f) => f.severity === "error").length, Number(reportRun.outputs.errors))
+		assert.equal(report.findings.filter((f) => f.severity === "warning").length, Number(reportRun.outputs.warnings))
+		assert.equal(Object.hasOwn(report, "baseline"), false)
+		const baselineRun = runAction({ INPUT_PATHS: ".", "INPUT_JSON-OUT": "report.json", "INPUT_WRITE-BASELINE": "baseline.json" }, dir)
+		assert.equal(baselineRun.result.status, 0, baselineRun.result.stdout)
+		const withBaseline = JSON.parse(fs.readFileSync(path.join(dir, "report.json"), "utf8"))
+		assert.equal(withBaseline.baseline.written, withBaseline.findings.length)
+		assert.equal(withBaseline.baseline.accepted, Number(baselineRun.outputs["baseline-accepted"]))
+		const failed = runAction({ INPUT_PATHS: ".", "INPUT_JSON-OUT": "missing/report.json" }, dir)
+		assert.equal(failed.result.status, 2)
+		assert.match(failed.result.stdout, /Could not write JSON file/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
