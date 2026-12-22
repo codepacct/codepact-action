@@ -1,19 +1,21 @@
 name: macOS CI
 
 on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   schedule:
     - cron: '0 3 * * 1'
   workflow_dispatch:
 
-# Runs the unit tests on a macOS runner outside the PR merge gate.
-# macOS runners are scarce and can queue for hours; keeping them out of
-# pull_request_target checks avoids blocking merges on runner availability.
+# Runs the unit tests on a macOS runner, including immediately when a PR is
+# opened or updated. It is deliberately not a required PR check so a shortage
+# of GitHub-hosted macOS runners never blocks a merge.
 permissions: {}
 
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -34,8 +36,8 @@ jobs:
       - name: Download the exact source revision without credentials
         shell: bash
         env:
-          SOURCE_REPOSITORY: ${{ github.repository }}
-          SOURCE_SHA: ${{ github.sha }}
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           cd "${RUNNER_TEMP}"
