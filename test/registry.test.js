@@ -3,7 +3,7 @@ const assert = require("node:assert/strict")
 
 const { parseContractErrors } = require("../src/parse.js")
 const { analyze } = require("../src/analyze.js")
-const { toMarkdown } = require("../src/registry.js")
+const { diffRegistries, toMarkdown } = require("../src/registry.js")
 
 test("the registry table is sorted by code, with implicit codes last", () => {
 	const enums = parseContractErrors(
@@ -50,4 +50,45 @@ test("escapes repository-controlled table paths and findings", () => {
 	assert.match(markdown, /bad \\\| &lt;details&gt; \\\*\\\*text\\\*\\\*/)
 	assert.doesNotMatch(markdown, /<script>|<details>/)
 	assert.equal(markdown.split("\n").filter((line) => line.includes("script")).length, 2)
+})
+
+test("registry diff reports added codes", () => {
+	const base = parseContractErrors("#[contracterror] enum E { A = 1 }", "e.rs")
+	const head = parseContractErrors("#[contracterror] enum E { A = 1, B = 2 }", "e.rs")
+	const diff = diffRegistries(base, head)
+	assert.equal(diff.added.length, 1)
+	assert.equal(diff.added[0].variant, "B")
+})
+
+test("registry diff reports removed codes", () => {
+	const base = parseContractErrors("#[contracterror] enum E { A = 1, B = 2 }", "e.rs")
+	const head = parseContractErrors("#[contracterror] enum E { A = 1 }", "e.rs")
+	const diff = diffRegistries(base, head)
+	assert.equal(diff.removed.length, 1)
+	assert.equal(diff.removed[0].variant, "B")
+})
+
+test("registry diff reports changed meaning for the same code", () => {
+	const base = parseContractErrors("#[contracterror] enum E { A = 1 }", "e.rs")
+	const head = parseContractErrors("#[contracterror] enum F { B = 1 }", "e.rs")
+	const diff = diffRegistries(base, head)
+	assert.equal(diff.changed.length, 1)
+	assert.equal(diff.changed[0].base.enumName, "E")
+	assert.equal(diff.changed[0].head.enumName, "F")
+	assert.equal(diff.added.length, 0)
+	assert.equal(diff.removed.length, 0)
+
+	const markdown = toMarkdown(head, [], base)
+	assert.match(markdown, /Registry changes/)
+	assert.match(markdown, /#### Changed/)
+	assert.match(markdown, /`E\.A`/)
+	assert.match(markdown, /`F\.B`/)
+})
+
+test("registry diff says plainly when no codes changed", () => {
+	const enums = parseContractErrors("#[contracterror] enum E { A = 1 }", "e.rs")
+	const markdown = toMarkdown(enums, [], enums)
+	assert.match(markdown, /No registry changes relative to the base branch\./)
+	assert.match(markdown, /<details>/)
+	assert.match(markdown, /<summary>Full error-code registry<\/summary>/)
 })

@@ -13,6 +13,8 @@
 
 const fs = require("node:fs")
 const path = require("node:path")
+const os = require("node:os")
+const { spawnSync } = require("node:child_process")
 
 const { parseContractErrors } = require("./parse.js")
 const { analyze, summarize } = require("./analyze.js")
@@ -24,6 +26,7 @@ const { toSarif } = require("./sarif.js")
 const { readOptions } = require("./inputs.js")
 const { VENDORED_CORE_COMMIT } = require("./version.js")
 const { expandPath } = require("./glob.js")
+const { postStickyComment } = require("./github-comments.js")
 
 const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "target", "dist", "build"])
 
@@ -58,6 +61,72 @@ function collectRustFiles(root) {
 	return found.sort()
 }
 
+function scanEnums(patterns) {
+	const enums = []
+	const seenFiles = new Set()
+	for (const pattern of patterns) {
+		for (const target of expandPath(pattern)) {
+			for (const file of collectRustFiles(target)) {
+				const absolute = path.resolve(file)
+				if (seenFiles.has(absolute)) continue
+				seenFiles.add(absolute)
+				const source = fs.readFileSync(file, "utf8")
+				if (!source.includes("contracterror")) continue
+				enums.push(...parseContractErrors(source, path.relative(process.cwd(), file) || file))
+			}
+		}
+	}
+	return enums
+}
+
+function loadBaseEnums(baseRef, patterns) {
+	if (!baseRef) return undefined
+
+	const original = process.cwd()
+	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-base-"))
+	fs.rmdirSync(temp)
+	try {
+		const candidates = [baseRef, "origin/" + baseRef, "refs/remotes/origin/" + baseRef]
+		let resolved
+		for (const candidate of candidates) {
+			const check = spawnSync("git", ["rev-parse", "--verify", candidate + "^{commit}"], {
+				cwd: original,
+				encoding: "utf8",
+			})
+			if (check.status === 0) {
+				resolved = candidate
+				break
+			}
+		}
+		if (!resolved) {
+			const fetched = spawnSync("git", ["fetch", "origin", baseRef, "--no-tags", "--depth=1"], {
+				cwd: original,
+				encoding: "utf8",
+				timeout: 30000,
+			})
+			if (fetched.status !== 0) return undefined
+			resolved = "FETCH_HEAD"
+		}
+
+		const worktree = spawnSync("git", ["worktree", "add", "--detach", temp, resolved], {
+			cwd: original,
+			encoding: "utf8",
+		})
+		if (worktree.status !== 0) return undefined
+
+		process.chdir(temp)
+		return scanEnums(patterns)
+	} catch (error) {
+		return undefined
+	} finally {
+		try {
+			process.chdir(original)
+		} catch (error) {}
+		spawnSync("git", ["worktree", "remove", "--force", temp], { cwd: original, encoding: "utf8" })
+		if (fs.existsSync(temp)) fs.rmSync(temp, { recursive: true, force: true })
+	}
+}
+
 function setOutput(name, value) {
 	const file = process.env.GITHUB_OUTPUT
 	if (!file) return
@@ -81,25 +150,8 @@ function run() {
 		config = loadConfig(options.config)
 	}
 
-	const enums = []
-	const seenFiles = new Set()
-	for (const pattern of options.paths) {
-		for (const target of expandPath(pattern)) {
-			for (const file of collectRustFiles(target)) {
-				const absolute = path.resolve(file)
-				if (seenFiles.has(absolute)) continue
-				seenFiles.add(absolute)
-				const source = fs.readFileSync(file, "utf8")
-				// Cheap pre-filter: skip files that cannot possibly contain the
-				// attribute. This only needs to be a safe superset of what
-				// parseContractErrors recognises (including qualified paths such
-				// as `#[core::contracterror]`), so a plain substring check on the
-				// word is enough and avoids running the full parser on every file.
-				if (!source.includes("contracterror")) continue
-				enums.push(...parseContractErrors(source, path.relative(process.cwd(), file) || file))
-			}
-		}
-	}
+	const enums = scanEnums(options.paths)
+	const baseEnums = loadBaseEnums(process.env.GITHUB_BASE_REF, options.paths)
 
 	let findings = analyze(enums, config)
 	let baselineStatus = null
@@ -163,7 +215,19 @@ function run() {
 		}
 	}
 
-	const markdown = toMarkdown(enums, findings)
+	const markdown = toMarkdown(enums, findings, baseEnums)
+	if (options.comment) {
+		try {
+			const commentEnv = { ...process.env }
+			if (options.githubToken) {
+				commentEnv.INPUT_GITHUB_TOKEN = options.githubToken
+				commentEnv["INPUT_GITHUB-TOKEN"] = options.githubToken
+			}
+			postStickyComment(markdown, commentEnv)
+		} catch (error) {
+			process.stdout.write("::warning title=Codepact comment::" + error.message.replace(/\n/g, "%0A") + "\n")
+		}
+	}
 	if (options.summary) {
 		appendSummary(markdown)
 		if (baselineLine !== "") appendSummary(baselineLine)

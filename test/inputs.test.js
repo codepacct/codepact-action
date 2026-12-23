@@ -91,9 +91,11 @@ test("readOptions applies every documented default", () => {
 		markdownOut: "",
 		jsonOut: "",
 		sarifOut: "",
+		githubToken: "",
 		strict: false,
 		annotate: true,
 		summary: true,
+		comment: true,
 		failOnFindings: true,
 	})
 })
