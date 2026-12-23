@@ -74,6 +74,8 @@ test("clean fixture writes outputs, step summary, and markdown-out with exit 0",
 	assert.match(run.summary, /No issues found\./)
 	assert.ok(run.markdownOut !== null)
 	assert.equal(run.summary.trim(), run.markdownOut.trim())
+	assert.match(run.markdownOut, /^### Codepact error-code registry/)
+	assert.equal((run.markdownOut.match(/\| \d+ \|/g) || []).length, 5)
 })
 
 test("broken fixture fails with exit 1, writes outputs, and omits summary when disabled", () => {
