@@ -173,6 +173,30 @@ test("execution errors always exit 2 even when fail-on-findings is false", () =>
 	assert.match(badConfig.result.stdout, /Could not read config/)
 })
 
+test("comment permission errors warn and leave the action exit status unchanged", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-comment-"))
+	try {
+		const eventPath = path.join(dir, "event.json")
+		fs.writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 42 } }))
+
+		const run = runAction({
+			INPUT_PATHS: "examples/clean",
+			INPUT_COMMENT: "true",
+			GITHUB_EVENT_NAME: "pull_request",
+			GITHUB_EVENT_PATH: eventPath,
+			GITHUB_REPOSITORY: "codepacct/codepact-action",
+			GITHUB_TOKEN: "",
+			"INPUT_GITHUB-TOKEN": "",
+		})
+
+		assert.equal(run.result.status, 0, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /::warning title=Codepact comment::/)
+		assert.match(run.result.stdout, /no GitHub token was provided/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
 test("conflicting baseline inputs fail before config or scan paths are read", () => {
 	for (const [name, inputs] of [
 		["config", { INPUT_CONFIG: "does-not-exist.json", INPUT_PATHS: "examples/clean" }],

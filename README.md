@@ -62,6 +62,8 @@ release; the full commit is visible in the tag.
 | `json-out` | _none_ | Write the core-compatible JSON report to this path, relative to the working directory. |
 | `sarif-out` | _none_ | Write reported findings as SARIF 2.1.0 for code scanning. |
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
+| `comment` | `false` | Post or update one sticky registry comment on a pull request. |
+| `github-token` | `${{ github.token }}` | GitHub token used for the sticky comment. |
 
 `paths-file` is read relative to the workspace. Blank lines and lines starting with `#` (after trimming whitespace) are ignored; other lines are appended to `paths` as individual paths, including spaces within a line. The default `paths: .` still applies unless overridden.
 
@@ -76,6 +78,30 @@ paths are scanned only once.
 `baseline` and `write-baseline` cannot be combined. A malformed baseline, a
 duplicate identity, or an identity for an unknown rule fails the run instead of
 being ignored.
+
+## Post a sticky pull request comment
+
+Set `comment: true` to upsert a single registry comment on a pull request. The
+action edits the same comment on later runs instead of adding another one.
+It does nothing on push events.
+
+The workflow needs `pull-requests: write` permission:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+
+steps:
+  - uses: actions/checkout@v4
+  - uses: codepacct/codepact-action@v1
+    with:
+      paths: contracts/
+      comment: true
+```
+
+If the token is missing or lacks that permission, the action emits a warning and
+continues without failing the build.
 
 ## Upload findings to code scanning
 

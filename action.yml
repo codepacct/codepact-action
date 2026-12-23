@@ -59,6 +59,14 @@ inputs:
     description: 'Set to false to report findings without failing the build.'
     required: false
     default: 'true'
+  comment:
+    description: 'Post or update a sticky registry comment on pull requests.'
+    required: false
+    default: 'false'
+  github-token:
+    description: 'GitHub token used for sticky pull-request comments.'
+    required: false
+    default: '${{ github.token }}'
 
 outputs:
   version:

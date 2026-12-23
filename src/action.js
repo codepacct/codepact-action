@@ -24,6 +24,7 @@ const { toSarif } = require("./sarif.js")
 const { readOptions } = require("./inputs.js")
 const { VENDORED_CORE_COMMIT } = require("./version.js")
 const { expandPath } = require("./glob.js")
+const { postStickyComment } = require("./github-comments.js")
 
 const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "target", "dist", "build"])
 
@@ -70,7 +71,7 @@ function appendSummary(markdown) {
 	fs.appendFileSync(file, markdown + "\n")
 }
 
-function run() {
+async function run() {
 	const options = readOptions()
 	if (options.baseline && options.writeBaseline) {
 		throw new Error('Inputs "baseline" and "write-baseline" cannot be combined.')
@@ -167,6 +168,19 @@ function run() {
 	}
 
 	const markdown = toMarkdown(enums, findings)
+	if (options.comment) {
+		try {
+			const commentEnv = { ...process.env }
+			if (options.githubToken) commentEnv.GITHUB_TOKEN = options.githubToken
+			await postStickyComment(markdown, commentEnv)
+		} catch (error) {
+			process.stdout.write(
+				"::warning title=Codepact comment::" +
+					error.message.replace(/\n/g, "%0A") +
+					"\n",
+			)
+		}
+	}
 	if (options.summary) {
 		appendSummary(markdown)
 		if (baselineLine !== "") appendSummary(baselineLine)
@@ -217,9 +231,11 @@ function escapeData(value) {
 	return String(value).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")
 }
 
-try {
-	process.exitCode = run()
-} catch (error) {
-	process.stdout.write("::error title=Codepact::" + error.message.replace(/\n/g, "%0A") + "\n")
-	process.exitCode = 2
-}
+run()
+	.then((exitCode) => {
+		process.exitCode = exitCode
+	})
+	.catch((error) => {
+		process.stdout.write("::error title=Codepact::" + error.message.replace(/\n/g, "%0A") + "\n")
+		process.exitCode = 2
+	})
