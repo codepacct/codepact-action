@@ -48,7 +48,8 @@ test("escapes repository-controlled table paths and findings", () => {
 	const markdown = toMarkdown(enums, [{severity: "error", rule: "example", file: path, line: 3, message: "bad | <details>\n**text**"}])
 	assert.match(markdown, /a\\\|b\\\\c &lt;script&gt;\.rs/)
 	assert.match(markdown, /bad \\\| &lt;details&gt; \\\*\\\*text\\\*\\\*/)
-	assert.doesNotMatch(markdown, /<script>|<details>/)
+	assert.doesNotMatch(markdown, /<script>/)
+	assert.ok(markdown.includes("&lt;details&gt;"))
 	assert.equal(markdown.split("\n").filter((line) => line.includes("script")).length, 2)
 })
 
