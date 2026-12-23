@@ -330,3 +330,24 @@ test("json-out writes a core-shaped report relative to the working directory", (
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+test("annotate-warnings defaults to true and filters warning annotations when false", () => {
+	const defaultRun = runAction({
+		INPUT_PATHS: "examples/broken/router_error.rs",
+		INPUT_ANNOTATE: "true",
+	})
+	assert.equal(defaultRun.result.status, 1)
+	assert.match(defaultRun.result.stdout, /^::error /m)
+	assert.match(defaultRun.result.stdout, /^::warning /m)
+
+	const errorsOnlyRun = runAction({
+		INPUT_PATHS: "examples/broken/router_error.rs",
+		INPUT_ANNOTATE: "true",
+		"INPUT_ANNOTATE-WARNINGS": "false",
+	})
+	assert.equal(errorsOnlyRun.result.status, 1)
+	assert.match(errorsOnlyRun.result.stdout, /^::error /m)
+	assert.doesNotMatch(errorsOnlyRun.result.stdout, /^::warning /m)
+	assert.equal(errorsOnlyRun.outputs.errors, defaultRun.outputs.errors)
+	assert.equal(errorsOnlyRun.outputs.warnings, defaultRun.outputs.warnings)
+})

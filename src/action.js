@@ -127,7 +127,10 @@ function run() {
 		.filter((variant) => variant.valueState === "unresolved").length
 
 	if (options.annotate) {
-		for (const annotation of toAnnotations(findings)) {
+		const annotatedFindings = options.annotateWarnings
+			? findings
+			: findings.filter((finding) => finding.severity !== "warning")
+		for (const annotation of toAnnotations(annotatedFindings)) {
 			process.stdout.write(annotation + "\n")
 		}
 	}

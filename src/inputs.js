@@ -59,6 +59,7 @@ function readOptions(env) {
 		sarifOut: rawInput("sarif-out", env),
 		strict: booleanInput("strict", false, env),
 		annotate: booleanInput("annotate", true, env),
+		annotateWarnings: booleanInput("annotate-warnings", true, env),
 		summary: booleanInput("summary", true, env),
 		failOnFindings: booleanInput("fail-on-findings", true, env),
 	}

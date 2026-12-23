@@ -93,6 +93,7 @@ test("readOptions applies every documented default", () => {
 		sarifOut: "",
 		strict: false,
 		annotate: true,
+		annotateWarnings: true,
 		summary: true,
 		failOnFindings: true,
 	})

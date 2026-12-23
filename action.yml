@@ -35,6 +35,10 @@ inputs:
     description: 'Emit GitHub annotations so findings appear on the diff.'
     required: false
     default: 'true'
+  annotate-warnings:
+    description: 'Emit GitHub annotations for warning-severity findings when annotate is true.'
+    required: false
+    default: 'true'
   summary:
     description: 'Write a registry table to the job summary.'
     required: false

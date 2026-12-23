@@ -56,6 +56,7 @@ release; the full commit is visible in the tag.
 | `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
 | `strict` | `false` | Treat warnings as failures. |
 | `annotate` | `true` | Emit [GitHub annotations](docs/ANNOTATIONS.md) on the diff. |
+| `annotate-warnings` | `true` | Emit annotations for warning-severity findings when `annotate` is `true`. |
 | `summary` | `true` | Write the registry table to the job summary. |
 | `markdown-out` | _none_ | Also write the Markdown registry to this file. |
 | `json-out` | _none_ | Write the core-compatible JSON report to this path, relative to the working directory. |
