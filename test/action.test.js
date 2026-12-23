@@ -182,6 +182,24 @@ test("conflicting baseline inputs fail before config or scan paths are read", ()
 	}
 })
 
+test("malformed baseline JSON exits 2, names the path, and emits no finding annotations", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-malformed-baseline-"))
+	try {
+		fs.writeFileSync(path.join(dir, "error.rs"), "#[contracterror]\npub enum Error { A = 100, B = 100 }\n")
+		const baselinePath = "bad-baseline.json"
+		fs.writeFileSync(path.join(dir, baselinePath), '{"version": 1, "findings": [')
+
+		const run = runAction({ INPUT_PATHS: ".", INPUT_BASELINE: baselinePath, INPUT_ANNOTATE: "true" }, dir)
+
+		assert.equal(run.result.status, 2, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /bad-baseline\.json/)
+		assert.doesNotMatch(run.result.stdout, /::(error|warning) file=/)
+		assert.match(run.result.stdout, /^::error title=Codepact::Could not read baseline "bad-baseline\.json":/m)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
 test("write-baseline refuses to overwrite an existing file on retry", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-baseline-"))
 	try {
