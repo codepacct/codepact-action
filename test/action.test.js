@@ -384,3 +384,24 @@ test("annotate-warnings defaults to true and filters warning annotations when fa
 	assert.equal(errorsOnlyRun.outputs.errors, defaultRun.outputs.errors)
 	assert.equal(errorsOnlyRun.outputs.warnings, defaultRun.outputs.warnings)
 })
+
+test("an unknown config key fails the action with exit 2 and names the key", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-config-"))
+	try {
+		fs.writeFileSync(path.join(dir, "error.rs"), "#[contracterror]\npub enum Error { A = 100 }\n")
+		const env = { INPUT_PATHS: "error.rs", INPUT_CONFIG: "codepact.config.json" }
+		const configPath = path.join(dir, "codepact.config.json")
+
+		fs.writeFileSync(configPath, JSON.stringify({ range: { Error: [100, 199] } }))
+		const typo = runAction(env, dir)
+		assert.equal(typo.result.status, 2, typo.result.stdout + typo.result.stderr)
+		assert.match(typo.result.stdout, /Unknown top-level key "range"/)
+
+		fs.writeFileSync(configPath, JSON.stringify({ ranges: { Error: [100, 199] } }))
+		const valid = runAction(env, dir)
+		assert.equal(valid.result.status, 0, valid.result.stdout + valid.result.stderr)
+		assert.equal(valid.outputs.errors, "0")
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
