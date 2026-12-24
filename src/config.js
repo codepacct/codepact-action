@@ -1,11 +1,11 @@
 /**
  * Loading and validation for codepact.config.json.
  *
- * Vendored from codepact-core. See VENDORING.md.
- *
  * The analyzer can run with a partial configuration, but a typo in a rule name
  * or a malformed range should never pass silently. This module keeps those
  * failures at the command boundary, where the file name can be reported.
+ *
+ * Vendored from codepact-core. See VENDORING.md.
  */
 
 const { readFileSync } = require("node:fs")

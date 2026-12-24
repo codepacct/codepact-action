@@ -31,6 +31,7 @@
         ]
       }
     ],
+    "misplaced": [],
     "findings": [
       {
         "rule": "implicit-discriminant",
@@ -89,6 +90,7 @@
         ]
       }
     ],
+    "misplaced": [],
     "findings": [
       {
         "rule": "code-collision",
@@ -100,7 +102,7 @@
         "severity": "error",
         "file": "collide.rs",
         "line": 13,
-        "message": "AError::Two (collide.rs) and BError::First (collide.rs) both define code 2. A caller that only sees the numeric code cannot tell which contract rejected the call."
+        "message": "AError (collide.rs) and BError (collide.rs) both define code 2. A caller that only sees the numeric code cannot tell which contract rejected the call."
       }
     ],
     "counts": {
@@ -134,6 +136,7 @@
         ]
       }
     ],
+    "misplaced": [],
     "findings": [
       {
         "rule": "duplicate-discriminant",
@@ -190,10 +193,165 @@
         ]
       }
     ],
+    "misplaced": [],
     "findings": [],
     "counts": {
       "errors": 0,
       "warnings": 0
+    }
+  },
+  {
+    "name": "u32-suffixed literals and constants resolve while unsupported suffixes stay unresolved",
+    "enums": [
+      {
+        "name": "SuffixError",
+        "file": "u32_suffix.rs",
+        "line": 4,
+        "variants": [
+          {
+            "name": "Decimal",
+            "value": 300,
+            "line": 6
+          },
+          {
+            "name": "HexCollision",
+            "value": 300,
+            "line": 7
+          },
+          {
+            "name": "Computed",
+            "value": 301,
+            "line": 8
+          },
+          {
+            "name": "WrongSuffix",
+            "value": null,
+            "valueState": "unresolved",
+            "line": 9
+          },
+          {
+            "name": "Overflow",
+            "value": null,
+            "valueState": "unresolved",
+            "line": 10
+          }
+        ]
+      }
+    ],
+    "misplaced": [],
+    "findings": [
+      {
+        "rule": "duplicate-discriminant",
+        "identity": [
+          "duplicate-discriminant",
+          "u32_suffix.rs",
+          "SuffixError",
+          "HexCollision",
+          "Decimal",
+          "300"
+        ],
+        "severity": "error",
+        "file": "u32_suffix.rs",
+        "line": 7,
+        "message": "SuffixError::HexCollision reuses code 300, already assigned to SuffixError::Decimal on line 6. rustc rejects this with E0081."
+      }
+    ],
+    "counts": {
+      "errors": 1,
+      "warnings": 0
+    }
+  },
+  {
+    "name": "misplaced attributes on non-enum items without swallowing subsequent enums",
+    "enums": [
+      {
+        "name": "ValidError",
+        "file": "misplaced.rs",
+        "line": 8,
+        "variants": [
+          {
+            "name": "OkCode",
+            "value": 42,
+            "line": 10
+          }
+        ]
+      }
+    ],
+    "misplaced": [
+      {
+        "kind": "struct",
+        "name": "NotAnError",
+        "file": "misplaced.rs",
+        "line": 1
+      },
+      {
+        "kind": "fn",
+        "name": "not_an_enum",
+        "file": "misplaced.rs",
+        "line": 5
+      }
+    ],
+    "findings": [
+      {
+        "rule": "attribute-misplaced",
+        "severity": "error",
+        "file": "misplaced.rs",
+        "line": 1,
+        "identity": [
+          "attribute-misplaced",
+          "misplaced.rs",
+          "struct",
+          "NotAnError"
+        ],
+        "message": "#[contracterror] is attached to struct NotAnError; it can only be used on an enum."
+      },
+      {
+        "rule": "attribute-misplaced",
+        "severity": "error",
+        "file": "misplaced.rs",
+        "line": 5,
+        "identity": [
+          "attribute-misplaced",
+          "misplaced.rs",
+          "fn",
+          "not_an_enum"
+        ],
+        "message": "#[contracterror] is attached to fn not_an_enum; it can only be used on an enum."
+      }
+    ],
+    "counts": {
+      "errors": 2,
+      "warnings": 0
+    }
+  },
+  {
+    "name": "empty contracterror enum produces an empty-enum warning",
+    "enums": [
+      {
+        "name": "EmptyError",
+        "file": "empty.rs",
+        "line": 1,
+        "variants": []
+      }
+    ],
+    "misplaced": [],
+    "findings": [
+      {
+        "rule": "empty-enum",
+        "identity": [
+          "empty-enum",
+          "empty.rs",
+          "EmptyError"
+        ],
+        "severity": "warning",
+        "file": "empty.rs",
+        "line": 1,
+        "message": "EmptyError has no variants and cannot represent a failure. Add an error variant or remove the empty enum."
+      }
+    ],
+    "counts": {
+      "errors": 0,
+      "warnings": 1
     }
   }
 ]

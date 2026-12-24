@@ -1,6 +1,9 @@
 /**
  * Rules applied to parsed `#[contracterror]` enums.
  *
+ * Every finding carries a stable `rule` id so that a project can silence a rule
+ * it does not care about without silencing the whole tool.
+ *
  * Vendored from codepact-core. See VENDORING.md.
  */
 
@@ -15,6 +18,16 @@
  */
 
 const RULES = [
+	{
+		id: "empty-enum",
+		severity: "warning",
+		summary: "A contract error enum has no variants.",
+	},
+	{
+		id: "attribute-misplaced",
+		severity: "error",
+		summary: "The contracterror attribute is attached to a non-enum item.",
+	},
 	{
 		id: "duplicate-discriminant",
 		severity: "error",
@@ -47,14 +60,35 @@ const RULES = [
  * @param {{ignore?: string[], ranges?: Record<string, [number, number]>}} [config]
  * @returns {Finding[]}
  */
-function analyze(enums, config = {}) {
+function analyze(enums, config = {}, misplaced = []) {
 	const ignored = new Set(config.ignore ?? [])
 	const findings = []
 	const report = (finding) => {
 		if (!ignored.has(finding.rule)) findings.push(finding)
 	}
 
+	for (const item of misplaced) {
+		report({
+			rule: "attribute-misplaced",
+			severity: "error",
+			file: item.file,
+			line: item.line,
+			identity: ["attribute-misplaced", item.file, item.kind, item.name],
+			message: `#[contracterror] is attached to ${item.kind}${item.name ? ` ${item.name}` : ""}; it can only be used on an enum.`,
+		})
+	}
+
 	for (const declaration of enums) {
+		if (declaration.variants.length === 0) {
+			report({
+				rule: "empty-enum",
+				identity: ["empty-enum", declaration.file, declaration.name],
+				severity: "warning",
+				file: declaration.file,
+				line: declaration.line,
+				message: `${declaration.name} has no variants and cannot represent a failure. Add an error variant or remove the empty enum.`,
+			})
+		}
 		const seen = new Map()
 
 		for (const variant of declaration.variants) {
@@ -117,24 +151,22 @@ function analyze(enums, config = {}) {
 			const shared = [...a.values].filter((value) => b.values.has(value)).sort((x, y) => x - y)
 
 			if (shared.length > 0) {
-				for (const value of shared) {
-					const [first, second] = [a, b].map((span) => span.declaration.variants.find((v) => v.value === value))
-					report({
-						rule: "code-collision",
-						identity: ["code-collision", ...[a, b].map((span) => JSON.stringify([
-							span.declaration.file, span.declaration.name,
-							[[String(value), span.declaration.variants.filter((v) => v.value === value).map((v) => v.name).sort()]],
-						])).sort()],
-						severity: "error",
-						file: b.declaration.file,
-						line: second.line,
-						message:
-							`${a.declaration.name}::${first.name} (${a.declaration.file}) and ` +
-							`${b.declaration.name}::${second.name} (${b.declaration.file}) both define ` +
-							`code ${value}. A caller that only sees the numeric code cannot tell ` +
-							"which contract rejected the call.",
-					})
-				}
+				const collidingVariant = b.declaration.variants.find((variant) => a.values.has(variant.value))
+				report({
+					rule: "code-collision",
+					identity: ["code-collision", ...[a, b].map((span) => JSON.stringify([
+						span.declaration.file, span.declaration.name,
+						shared.map((value) => [String(value), span.declaration.variants.filter((v) => v.value === value).map((v) => v.name).sort()]),
+					])).sort()],
+					severity: "error",
+					file: b.declaration.file,
+					line: collidingVariant.line,
+					message:
+						`${a.declaration.name} (${a.declaration.file}) and ${b.declaration.name} ` +
+						`(${b.declaration.file}) both define code${shared.length > 1 ? "s" : ""} ` +
+						`${shared.join(", ")}. A caller that only sees the numeric code cannot tell ` +
+						"which contract rejected the call.",
+				})
 				continue
 			}
 

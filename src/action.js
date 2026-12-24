@@ -14,7 +14,7 @@
 const fs = require("node:fs")
 const path = require("node:path")
 
-const { parseContractErrors } = require("./parse.js")
+const { parseContractErrorItems } = require("./parse.js")
 const { analyze, summarize } = require("./analyze.js")
 const { createBaseline, compareBaseline } = require("./baseline.js")
 const { loadConfig } = require("./config.js")
@@ -83,6 +83,7 @@ async function run() {
 	}
 
 	const enums = []
+	const misplaced = []
 	const seenFiles = new Set()
 	for (const pattern of options.paths) {
 		for (const target of expandPath(pattern)) {
@@ -93,16 +94,18 @@ async function run() {
 				const source = fs.readFileSync(file, "utf8")
 				// Cheap pre-filter: skip files that cannot possibly contain the
 				// attribute. This only needs to be a safe superset of what
-				// parseContractErrors recognises (including qualified paths such
+				// parseContractErrorItems recognises (including qualified paths such
 				// as `#[core::contracterror]`), so a plain substring check on the
 				// word is enough and avoids running the full parser on every file.
 				if (!source.includes("contracterror")) continue
-				enums.push(...parseContractErrors(source, path.relative(process.cwd(), file) || file))
+				const parsed = parseContractErrorItems(source, path.relative(process.cwd(), file) || file)
+				enums.push(...parsed.enums)
+				misplaced.push(...parsed.misplaced)
 			}
 		}
 	}
 
-	let findings = analyze(enums, config)
+	let findings = analyze(enums, config, misplaced)
 	let baselineStatus = null
 
 	if (options.writeBaseline !== "") {
