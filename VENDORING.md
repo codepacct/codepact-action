@@ -1,7 +1,7 @@
 # Why the analyzer is vendored here
 
-`src/comments.js`, `src/parse.js`, `src/analyze.js` and `src/baseline.js` are
-copies of the same modules in
+`src/comments.js`, `src/parse.js`, `src/analyze.js`, `src/baseline.js` and
+`src/config.js` are copies of the same modules in
 [`codepact-core`](https://github.com/codepacct/codepact-core), converted from ES
 modules to CommonJS.
 
@@ -33,22 +33,21 @@ runs.
 
 ## Current pinned revision
 
-All four vendored modules track
-[`codepact-core@4bb95260df65f8d4584b99f1bbbe2fdf0bb375fc`](https://github.com/codepacct/codepact-core/commit/4bb95260df65f8d4584b99f1bbbe2fdf0bb375fc).
+All five vendored modules track
+[`codepact-core@e4e41d05b1e9fe9a71f346b8305fd70a9ff308fe`](https://github.com/codepacct/codepact-core/commit/e4e41d05b1e9fe9a71f346b8305fd70a9ff308fe).
 
-That revision carries the parser and analysis work from `efd2c2f` plus the
-baseline module:
+That revision carries the parser, analysis, baseline and config validation work:
 
-- Qualified `#[contracterror]` attribute paths, such as `#[core::contracterror]`
-  or `#[::soroban_sdk::contracterror]`, not just the bare attribute.
-- Resolving simple `u32` constant expressions (`BASE`, `BASE + STEP`, and
-  similar) used as explicit discriminants, scoped to the enclosing module.
-  A discriminant whose expression cannot be resolved is reported as
-  `_unresolved_` in the generated registry and excluded from the
-  duplicate/collision/range checks, with a `::warning` annotation and a note
-  in the run summary. It is deliberately never silently treated as
-  `_implicit_`, which would describe a different situation (no discriminant
-  at all) and would also suppress the implicit-discriminant warning.
+- `#[contracterror]` (including qualified paths and argument forms) attached to
+  a non-enum item is reported as an `attribute-misplaced` error.
+- An empty `#[contracterror]` enum produces an `empty-enum` warning.
+- `u32`-suffixed discriminant literals (`300u32`, `0x12Cu32`) and simple `u32`
+  constant expressions (`BASE`, `BASE + STEP`, and similar) scoped to the
+  enclosing module are resolved, while unsupported suffixes or out-of-range
+  values remain `_unresolved_`.
+- `code-collision` findings point at the colliding variant line.
+- `src/config.js` validates `codepact.config.json` against `RULES` (including
+  `ignore` entries for `empty-enum` and `attribute-misplaced`).
 - Stable, line-independent finding identities, so a baseline survives code
   movement but not a change in meaning. Baselines are versioned, reject unknown
   rules and duplicate identities, and report stale entries.

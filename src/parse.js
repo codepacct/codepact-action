@@ -1,12 +1,17 @@
 /**
  * Parser for Soroban `#[contracterror]` enum declarations.
  *
+ * This is deliberately a lexical parser rather than a full Rust front end: the
+ * tool has to run in CI without a Rust toolchain, and error enums are a small,
+ * highly regular corner of the language. See README.md for the exact set of
+ * shapes that are recognised.
+ *
  * Vendored from codepact-core. See VENDORING.md.
  */
 
 const { blankComments } = require("./comments.js")
 
-const ATTRIBUTE = /#\s*\[\s*(?:::\s*)?(?:(?:r#)?[_\p{XID_Start}][_\p{XID_Continue}]*\s*::\s*)*contracterror\s*\]/gu
+const ATTRIBUTE_START = /#\s*\[\s*(?:::\s*)?(?:(?:r#)?[_\p{XID_Start}][_\p{XID_Continue}]*\s*::\s*)*contracterror\s*([\](])/gu
 const IDENT_CHAR = /[A-Za-z0-9_]/
 
 /**
@@ -29,30 +34,38 @@ const IDENT_CHAR = /[A-Za-z0-9_]/
  * @returns {ErrorEnum[]}
  */
 function parseContractErrors(source, filePath = "<memory>") {
+	return parseContractErrorItems(source, filePath).enums
+}
+
+/** Parse enums and recognizable non-enum items bearing the attribute. */
+function parseContractErrorItems(source, filePath = "<memory>") {
 	const clean = blankComments(source)
 	const lineOffsets = buildLineOffsets(clean)
 	const scopes = buildScopes(clean)
 	const constants = findConstants(clean, scopes)
 	const found = []
+	const misplaced = []
 
 	let cursor = 0
 	while (true) {
-		ATTRIBUTE.lastIndex = cursor
-		const attribute = ATTRIBUTE.exec(clean)
+		const attribute = findAttribute(clean, cursor)
 		if (!attribute) break
 		const attributeAt = attribute.index
-		cursor = ATTRIBUTE.lastIndex
+		cursor = attribute.end
 
 		// Only look for the enum keyword before the next attribute, so an
 		// attribute that is not followed by an enum cannot swallow the next one.
-		ATTRIBUTE.lastIndex = cursor
-		const nextAttribute = ATTRIBUTE.exec(clean)
+		const nextAttribute = findAttribute(clean, cursor)
 		const limit = nextAttribute ? nextAttribute.index : clean.length
 
-		const keywordAt = findEnumKeyword(clean, cursor, limit)
-		if (keywordAt === -1) continue
+		const item = findAttachedItem(clean, cursor, limit)
+		if (!item) continue
+		if (item.kind !== "enum") {
+			misplaced.push({ kind: item.kind, name: item.name, file: filePath, line: lineOf(lineOffsets, attributeAt) })
+			continue
+		}
 
-		const identifier = readIdentifier(clean, skipWhitespace(clean, keywordAt + 4))
+		const identifier = readIdentifier(clean, skipWhitespace(clean, item.index + 4))
 		if (!identifier) continue
 
 		const bodyStart = clean.indexOf("{", identifier.end)
@@ -71,7 +84,7 @@ function parseContractErrors(source, filePath = "<memory>") {
 		cursor = bodyEnd + 1
 	}
 
-	return found
+	return { enums: found, misplaced }
 }
 
 function buildLineOffsets(source) {
@@ -106,29 +119,62 @@ function readIdentifier(source, i) {
 	return { name: source.slice(i, j), end: j }
 }
 
-function findEnumKeyword(source, from, limit) {
-	let i = from
-	while (i < limit) {
-		const at = source.indexOf("enum", i)
-		if (at === -1 || at >= limit) return -1
-		const before = at === 0 ? " " : source[at - 1]
-		const after = at + 4 < source.length ? source[at + 4] : " "
-		if (!IDENT_CHAR.test(before) && !IDENT_CHAR.test(after)) return at
-		i = at + 4
+// Only consider the item immediately attached to this attribute. Never search
+// forward through a struct body or a later unannotated enum.
+function findAttachedItem(source, from, limit) {
+	let i = skipWhitespace(source, from)
+	while (i < limit && source[i] === "#" && source[skipWhitespace(source, i + 1)] === "[") {
+		const open = skipWhitespace(source, i + 1)
+		const end = matchDelimiter(source, open, "[", "]")
+		if (end === -1 || end >= limit) return null
+		i = skipWhitespace(source, end + 1)
 	}
-	return -1
+	const prefix = /^(?:pub(?:\s*\([^)]*\))?\s+)?(?:(?:unsafe|async|default)\s+)*/.exec(source.slice(i, limit))[0]
+	i += prefix.length
+	const match = /^(enum|struct|union|fn|trait|impl|mod|type|const|static|use|extern|macro_rules)\b/.exec(source.slice(i, limit))
+	if (!match) return null
+	const identifier = readIdentifier(source, skipWhitespace(source, i + match[0].length))
+	return { kind: match[1], index: i, name: identifier ? identifier.name : "" }
 }
 
-function matchBrace(source, openAt) {
+function findAttribute(source, from) {
+	let pos = from
+	while (pos < source.length) {
+		ATTRIBUTE_START.lastIndex = pos
+		const match = ATTRIBUTE_START.exec(source)
+		if (!match) return null
+
+		if (match[1] === "]") {
+			return { index: match.index, end: ATTRIBUTE_START.lastIndex }
+		}
+
+		const closeParen = matchDelimiter(source, ATTRIBUTE_START.lastIndex - 1, "(", ")")
+		if (closeParen !== -1) {
+			const closeBracket = skipWhitespace(source, closeParen + 1)
+			if (source[closeBracket] === "]") {
+				return { index: match.index, end: closeBracket + 1 }
+			}
+		}
+
+		pos = ATTRIBUTE_START.lastIndex
+	}
+	return null
+}
+
+function matchDelimiter(source, openAt, open, close) {
 	let depth = 0
 	for (let i = openAt; i < source.length; i++) {
-		if (source[i] === "{") depth++
-		else if (source[i] === "}") {
+		if (source[i] === open) depth++
+		else if (source[i] === close) {
 			depth--
 			if (depth === 0) return i
 		}
 	}
 	return -1
+}
+
+function matchBrace(source, openAt) {
+	return matchDelimiter(source, openAt, "{", "}")
 }
 
 /** Split an enum body on top-level commas, keeping each entry's offset. */
@@ -207,9 +253,13 @@ function buildScopes(source) {
 	return { ids, itemContext }
 }
 
+// Use the same literal grammar for constant declarations and expressions.
+const INTEGER_TOKEN = "(?:0[xX][0-9a-fA-F_]+|[0-9][0-9_]*)(?:u32)?"
+const INTEGER_PATTERN = new RegExp(`^${INTEGER_TOKEN}$`)
+
 function integerLiteral(value) {
-	if (!/^(?:0[xX][0-9a-fA-F_]+|[0-9][0-9_]*)$/.test(value)) return null
-	const number = Number(value.replace(/_/g, ""))
+	if (!INTEGER_PATTERN.test(value)) return null
+	const number = Number(value.replace(/u32$/, "").replace(/_/g, ""))
 	return Number.isInteger(number) && number >= 0 && number <= 0xffffffff ? number : null
 }
 
@@ -230,7 +280,7 @@ function findConstants(source, scopes) {
 }
 
 function resolveExpression(expression, constants) {
-	const token = "(?:0[xX][0-9a-fA-F_]+|[0-9][0-9_]*|[A-Za-z_][A-Za-z0-9_]*)"
+	const token = `(?:${INTEGER_TOKEN}|[A-Za-z_][A-Za-z0-9_]*)`
 	if (!new RegExp(`^\\s*${token}(?:\\s*[+-]\\s*${token})*\\s*$`).test(expression)) return null
 	const parts = expression.match(new RegExp(`${token}|[+-]`, "g"))
 	const operand = (part) => integerLiteral(part) ?? (constants.has(part) ? constants.get(part) : null)
@@ -245,4 +295,4 @@ function resolveExpression(expression, constants) {
 	return value
 }
 
-module.exports = { parseContractErrors }
+module.exports = { parseContractErrors, parseContractErrorItems }

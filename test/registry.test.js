@@ -40,6 +40,23 @@ test("a clean workspace still renders a registry, and says so", () => {
 
 test("an empty scan is reported rather than rendering an empty table", () => {
 	assert.match(toMarkdown([], []), /No `#\[contracterror\]` enums found\./)
+	assert.doesNotMatch(toMarkdown([], []), /### Findings/)
+})
+
+test("a scan with zero enums still renders findings when misplaced attributes are reported", () => {
+	const markdown = toMarkdown([], [
+		{
+			severity: "error",
+			rule: "attribute-misplaced",
+			file: "contracts/wrong.rs",
+			line: 4,
+			message: "#[contracterror] is attached to struct Wrong; it can only be used on an enum.",
+		},
+	])
+	assert.match(markdown, /No `#\[contracterror\]` enums found\./)
+	assert.doesNotMatch(markdown, /\| Code \| Enum \| Variant \| Source \|/)
+	assert.match(markdown, /### Findings/)
+	assert.match(markdown, /\| error \| `attribute-misplaced` \| contracts\/wrong\.rs:4 \|/)
 })
 
 test("escapes repository-controlled table paths and findings", () => {

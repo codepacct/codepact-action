@@ -16,50 +16,51 @@ function toMarkdown(enums, findings) {
 
 	if (enums.length === 0) {
 		lines.push("No `#[contracterror]` enums found.")
-		return lines.join("\n")
-	}
-
-	const rows = []
-	for (const declaration of enums) {
-		for (const variant of declaration.variants) {
-			rows.push({
-				value: variant.value,
-				code:
-					variant.value === null
-						? variant.valueState === "unresolved"
-							? "_unresolved_"
-							: "_implicit_"
-						: String(variant.value),
-				enumName: declaration.name,
-				variant: variant.name,
-				source: declaration.file + ":" + variant.line,
-			})
+		if (findings.length === 0) return lines.join("\n")
+		lines.push("")
+	} else {
+		const rows = []
+		for (const declaration of enums) {
+			for (const variant of declaration.variants) {
+				rows.push({
+					value: variant.value,
+					code:
+						variant.value === null
+							? variant.valueState === "unresolved"
+								? "_unresolved_"
+								: "_implicit_"
+							: String(variant.value),
+					enumName: declaration.name,
+					variant: variant.name,
+					source: declaration.file + ":" + variant.line,
+				})
+			}
 		}
+
+		rows.sort((a, b) => {
+			if (a.value === null) return 1
+			if (b.value === null) return -1
+			return a.value - b.value
+		})
+
+		lines.push("| Code | Enum | Variant | Source |")
+		lines.push("| ---: | --- | --- | --- |")
+		for (const row of rows) {
+			lines.push(
+				"| " +
+					row.code +
+					" | `" +
+					row.enumName +
+					"` | `" +
+					row.variant +
+					"` | " +
+					escapeCell(row.source) +
+					" |",
+			)
+		}
+
+		lines.push("")
 	}
-
-	rows.sort((a, b) => {
-		if (a.value === null) return 1
-		if (b.value === null) return -1
-		return a.value - b.value
-	})
-
-	lines.push("| Code | Enum | Variant | Source |")
-	lines.push("| ---: | --- | --- | --- |")
-	for (const row of rows) {
-		lines.push(
-			"| " +
-				row.code +
-				" | `" +
-				row.enumName +
-				"` | `" +
-				row.variant +
-				"` | " +
-				escapeCell(row.source) +
-				" |",
-		)
-	}
-
-	lines.push("")
 	const unresolved = enums
 		.flatMap((declaration) => declaration.variants)
 		.filter((variant) => variant.valueState === "unresolved").length

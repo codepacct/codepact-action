@@ -18,5 +18,20 @@
     "name": "comments and string literals do not confuse the parser",
     "file": "scopes.rs",
     "source": "// #[contracterror] in a comment must not be parsed\nconst NOTE: &str = \"#[contracterror] in a string must not be parsed either\";\n\n#[contracterror]\n#[derive(Copy, Clone, Debug, Eq, PartialEq)]\n#[repr(u32)]\npub enum DError {\n    /* inline */ Alpha = 1, // trailing comment\n    Beta = 1 + 1,\n}\n"
+  },
+  {
+    "name": "u32-suffixed literals and constants resolve while unsupported suffixes stay unresolved",
+    "file": "u32_suffix.rs",
+    "source": "const BASE: u32 = 0x12Cu32;\nconst OFFSET: u32 = 2_u32;\n\n#[contracterror]\npub enum SuffixError {\n    Decimal = 300u32,\n    HexCollision = 0x12Cu32,\n    Computed = BASE + OFFSET - 1u32,\n    WrongSuffix = 300u64,\n    Overflow = 4294967296u32,\n}\n"
+  },
+  {
+    "name": "misplaced attributes on non-enum items without swallowing subsequent enums",
+    "file": "misplaced.rs",
+    "source": "#[contracterror]\n#[derive(Clone)]\npub struct NotAnError;\n\n#[soroban_sdk::contracterror]\npub fn not_an_enum() {}\n\n#[contracterror]\npub enum ValidError {\n    OkCode = 42u32,\n}\n"
+  },
+  {
+    "name": "empty contracterror enum produces an empty-enum warning",
+    "file": "empty.rs",
+    "source": "#[contracterror]\npub enum EmptyError {\n    /* no variants */\n}\n"
   }
 ]

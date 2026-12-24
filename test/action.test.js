@@ -448,3 +448,49 @@ test("an unknown config key fails the action with exit 2 and names the key", () 
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+test("misplaced-only scan reports attribute-misplaced and renders findings with zero enums", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-misplaced-"))
+	try {
+		fs.writeFileSync(path.join(dir, "wrong.rs"), "#[contracterror]\npub struct Wrong;\n")
+		const run = runAction({ INPUT_PATHS: ".", INPUT_ANNOTATE: "true", useMarkdownOut: true }, dir)
+		assert.equal(run.result.status, 1, run.result.stdout + run.result.stderr)
+		assert.equal(run.outputs.enums, "0")
+		assert.equal(run.outputs.errors, "1")
+		assert.equal(run.outputs.warnings, "0")
+		assert.match(run.result.stdout, /::error file=wrong\.rs,line=1,title=Codepact%3A attribute-misplaced::/)
+		assert.match(run.markdownOut, /No `#\[contracterror\]` enums found\./)
+		assert.match(run.markdownOut, /`attribute-misplaced`/)
+
+		fs.writeFileSync(path.join(dir, "codepact.config.json"), JSON.stringify({ ignore: ["attribute-misplaced"] }))
+		const ignored = runAction({ INPUT_PATHS: ".", INPUT_CONFIG: "codepact.config.json" }, dir)
+		assert.equal(ignored.result.status, 0, ignored.result.stdout + ignored.result.stderr)
+		assert.equal(ignored.outputs.errors, "0")
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("empty enums warn by default, fail in strict mode, and can be ignored via config", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-empty-enum-"))
+	try {
+		fs.writeFileSync(path.join(dir, "empty.rs"), "#[contracterror]\npub enum EmptyError {}\n")
+
+		const relaxed = runAction({ INPUT_PATHS: ".", INPUT_STRICT: "false" }, dir)
+		assert.equal(relaxed.result.status, 0, relaxed.result.stdout + relaxed.result.stderr)
+		assert.equal(relaxed.outputs.enums, "1")
+		assert.equal(relaxed.outputs.errors, "0")
+		assert.equal(relaxed.outputs.warnings, "1")
+		assert.match(relaxed.summary, /`empty-enum`/)
+
+		const strict = runAction({ INPUT_PATHS: ".", INPUT_STRICT: "true" }, dir)
+		assert.equal(strict.result.status, 1, strict.result.stdout + strict.result.stderr)
+
+		fs.writeFileSync(path.join(dir, "codepact.config.json"), JSON.stringify({ ignore: ["empty-enum"] }))
+		const ignored = runAction({ INPUT_PATHS: ".", INPUT_STRICT: "true", INPUT_CONFIG: "codepact.config.json" }, dir)
+		assert.equal(ignored.result.status, 0, ignored.result.stdout + ignored.result.stderr)
+		assert.equal(ignored.outputs.warnings, "0")
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
