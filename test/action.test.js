@@ -90,6 +90,25 @@ test("broken fixture fails with exit 1, writes outputs, and omits summary when d
 	assert.match(run.markdownOut, /code-collision/)
 })
 
+test("local runs without GitHub output files preserve exit codes and stdout summaries", () => {
+	for (const [fixture, status, summary] of [
+		["clean", 0, "Codepact scanned 1 enum(s): 0 error(s), 0 warning(s)."],
+		["broken", 1, "Codepact scanned 2 enum(s): 2 error(s), 1 warning(s)."],
+	]) {
+		const run = runAction({
+			INPUT_PATHS: "examples/" + fixture,
+			// spawnSync omits undefined environment values, even inside CI.
+			GITHUB_OUTPUT: undefined,
+			GITHUB_STEP_SUMMARY: undefined,
+		})
+		assert.ifError(run.result.error)
+		assert.equal(run.result.status, status, fixture + ": " + run.result.stdout + run.result.stderr)
+		assert.equal(run.result.stdout.trim(), summary, fixture)
+		assert.deepEqual(run.outputs, {}, fixture)
+		assert.equal(run.summary, "", fixture)
+	}
+})
+
 test("duplicate literal and overlapping glob paths scan one file once", () => {
 	const file = "examples/broken/router_error.rs"
 	const scan = (paths) => runAction({ INPUT_PATHS: paths, INPUT_ANNOTATE: "true" })
@@ -171,6 +190,30 @@ test("execution errors always exit 2 even when fail-on-findings is false", () =>
 	})
 	assert.equal(badConfig.result.status, 2)
 	assert.match(badConfig.result.stdout, /Could not read config/)
+})
+
+test("comment permission errors warn and leave the action exit status unchanged", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-comment-"))
+	try {
+		const eventPath = path.join(dir, "event.json")
+		fs.writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 42 } }))
+
+		const run = runAction({
+			INPUT_PATHS: "examples/clean",
+			INPUT_COMMENT: "true",
+			GITHUB_EVENT_NAME: "pull_request",
+			GITHUB_EVENT_PATH: eventPath,
+			GITHUB_REPOSITORY: "codepacct/codepact-action",
+			GITHUB_TOKEN: "",
+			"INPUT_GITHUB-TOKEN": "",
+		})
+
+		assert.equal(run.result.status, 0, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /::warning title=Codepact comment::/)
+		assert.match(run.result.stdout, /no GitHub token was provided/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
 })
 
 test("conflicting baseline inputs fail before config or scan paths are read", () => {

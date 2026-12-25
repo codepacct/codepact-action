@@ -97,6 +97,7 @@ test("readOptions applies every documented default", () => {
 		annotate: true,
 		annotateWarnings: true,
 		summary: true,
+		comment: false,
 		failOnFindings: true,
 	})
 })

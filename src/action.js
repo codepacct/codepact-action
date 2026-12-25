@@ -25,6 +25,7 @@ const { readOptions } = require("./inputs.js")
 const { VENDORED_CORE_COMMIT } = require("./version.js")
 const { expandPath } = require("./glob.js")
 const { resolveChangedFiles, matchesScanTargets } = require("./diff.js")
+const { postStickyComment } = require("./github-comments.js")
 
 const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "target", "dist", "build"])
 
@@ -215,6 +216,19 @@ async function run() {
 	}
 
 	const markdown = toMarkdown(enums, findings)
+	if (options.comment) {
+		try {
+			const commentEnv = { ...process.env }
+			if (options.githubToken) commentEnv.GITHUB_TOKEN = options.githubToken
+			await postStickyComment(markdown, commentEnv)
+		} catch (error) {
+			process.stdout.write(
+				"::warning title=Codepact comment::" +
+					error.message.replace(/\n/g, "%0A") +
+					"\n",
+			)
+		}
+	}
 	if (options.summary) {
 		appendSummary(markdown)
 		if (baselineLine !== "") appendSummary(baselineLine)
@@ -266,8 +280,8 @@ function escapeData(value) {
 }
 
 run()
-	.then((code) => {
-		process.exitCode = code
+	.then((exitCode) => {
+		process.exitCode = exitCode
 	})
 	.catch((error) => {
 		process.stdout.write("::error title=Codepact::" + error.message.replace(/\n/g, "%0A") + "\n")
