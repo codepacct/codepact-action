@@ -1,7 +1,37 @@
 const test = require("node:test")
 const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const path = require("node:path")
 
 const { rawInput, booleanInput, pathsInput, readOptions } = require("../src/inputs.js")
+
+function parseActionInputs(yaml) {
+	const lines = yaml.split(/\r?\n/)
+	const inputsSection = lines.findIndex((line) => /^inputs:\s*$/.test(line))
+	assert.notEqual(inputsSection, -1, "action.yml must declare an inputs section")
+
+	const inputs = []
+	for (const line of lines.slice(inputsSection + 1)) {
+		if (line.trim() === "" || /^\s*#/.test(line)) continue
+		if (/^\S/.test(line)) break
+		const match = line.match(/^ {2}([A-Za-z0-9_-]+):(?:\s*(?:#.*)?)?$/)
+		if (match) inputs.push(match[1])
+	}
+	assert.notEqual(inputs.length, 0, "action.yml inputs section must not be empty")
+	return inputs
+}
+
+function optionKeyForInput(input) {
+	return input.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
+}
+
+test("action.yml inputs and readOptions keys stay in sync", () => {
+	const actionYaml = fs.readFileSync(path.join(__dirname, "..", "action.yml"), "utf8")
+	const declaredInputs = parseActionInputs(actionYaml).map(optionKeyForInput).sort()
+	const optionKeys = Object.keys(readOptions({})).sort()
+
+	assert.deepEqual(optionKeys, declaredInputs)
+})
 
 test("dashed input names use the runner's hyphenated environment key", () => {
 	assert.equal(rawInput("markdown-out", { "INPUT_MARKDOWN-OUT": "registry.md" }), "registry.md")
