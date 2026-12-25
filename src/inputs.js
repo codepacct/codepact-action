@@ -52,6 +52,8 @@ function readOptions(env) {
 	return {
 		paths,
 		config: rawInput("config", env),
+		changedFilesOnly: booleanInput("changed-files-only", false, env),
+		githubToken: rawInput("github-token", env),
 		baseline: rawInput("baseline", env),
 		writeBaseline: rawInput("write-baseline", env),
 		markdownOut: rawInput("markdown-out", env),

@@ -51,6 +51,8 @@ release; the full commit is visible in the tag.
 | --- | --- | --- |
 | `paths` | `.` | Space or newline separated paths or glob patterns to scan. |
 | `paths-file` | empty | File with one additional path or glob per line. |
+| `changed-files-only` | `false` | Scan only Rust files changed in the pull request, using the pull request event's changed-file list. Ignored with a warning on non-pull-request events. |
+| `github-token` | `${{ github.token }}` | Token used to list pull request files when `changed-files-only` is enabled. |
 | `config` | _none_ | Path to a `codepact.config.json` declaring per-enum ranges and ignored rules. |
 | `baseline` | _none_ | Path to a baseline of accepted findings. Only findings absent from it fail the build. |
 | `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
@@ -64,6 +66,8 @@ release; the full commit is visible in the tag.
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
 
 `paths-file` is read relative to the workspace. Blank lines and lines starting with `#` (after trimming whitespace) are ignored; other lines are appended to `paths` as individual paths, including spaces within a line. The default `paths: .` still applies unless overridden.
+
+`changed-files-only` restricts the scan to `.rs` files listed for the pull request in `GITHUB_EVENT_PATH`. The action asks the GitHub pull request files API for that PR's files instead of running `git diff`, ignores deleted files, and still applies `paths`/`paths-file` so configured scope is preserved. On any event other than `pull_request` or `pull_request_target`, the input is ignored with a warning and the configured paths are scanned normally. The default `github-token` needs pull-request read access, so a workflow with restricted permissions should grant `pull-requests: read`.
 
 `paths` accepts `*` and `?` within a path component and `**` for zero or more
 directories, for example `contracts/*/src` or `contracts/**/*.rs`. Each glob

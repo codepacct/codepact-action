@@ -15,6 +15,14 @@ inputs:
     description: 'File containing one additional scan path per line; lines beginning with # are ignored.'
     required: false
     default: ''
+  changed-files-only:
+    description: 'Scan only files changed in the pull request. Ignored with a warning on non-pull-request events.'
+    required: false
+    default: 'false'
+  github-token:
+    description: 'Token used to list pull request files when changed-files-only is enabled.'
+    required: false
+    default: ${{ github.token }}
   config:
     description: 'Path to a codepact.config.json declaring per-enum ranges and ignored rules.'
     required: false
