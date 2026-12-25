@@ -407,6 +407,43 @@ test("json-out writes a core-shaped report relative to the working directory", (
 	}
 })
 
+test("zero-enum scan emits a warning annotation when annotate is true", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-zero-enum-"))
+	try {
+		fs.writeFileSync(path.join(dir, "other.rs"), "pub struct Other {}\n")
+		const withAnnotation = runAction({ INPUT_PATHS: ".", INPUT_ANNOTATE: "true" }, dir)
+		assert.equal(withAnnotation.result.status, 0, withAnnotation.result.stdout)
+		assert.equal(withAnnotation.outputs.enums, "0")
+		assert.match(withAnnotation.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("zero-enum scan does not emit a warning annotation when annotate is false", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-zero-enum-"))
+	try {
+		fs.writeFileSync(path.join(dir, "other.rs"), "pub struct Other {}\n")
+		const withoutAnnotation = runAction({ INPUT_PATHS: ".", INPUT_ANNOTATE: "false" }, dir)
+		assert.equal(withoutAnnotation.result.status, 0, withoutAnnotation.result.stdout)
+		assert.equal(withoutAnnotation.outputs.enums, "0")
+		assert.doesNotMatch(withoutAnnotation.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test("scan with enums does not emit zero-enum warning", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-with-enum-"))
+	try {
+		fs.writeFileSync(path.join(dir, "error.rs"), "#[contracterror]\npub enum Error { A = 100 }\n")
+		const withEnum = runAction({ INPUT_PATHS: ".", INPUT_ANNOTATE: "true" }, dir)
+		assert.equal(withEnum.result.status, 0, withEnum.result.stdout)
+		assert.equal(withEnum.outputs.enums, "1")
+		assert.doesNotMatch(withEnum.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
 test("annotate-warnings defaults to true and filters warning annotations when false", () => {
 	const defaultRun = runAction({
 		INPUT_PATHS: "examples/broken/router_error.rs",

@@ -153,6 +153,13 @@ async function run() {
 	let findings = analyze(enums, config)
 	let baselineStatus = null
 
+	if (enums.length === 0 && options.annotate) {
+		process.stdout.write(
+			"::warning title=Codepact::No #[contracterror] enums found in the scanned paths. " +
+				"Check that the paths are correct and the files contain the attribute.\n",
+		)
+	}
+
 	if (options.writeBaseline !== "") {
 		const baseline = createBaseline(findings)
 		fs.writeFileSync(options.writeBaseline, JSON.stringify(baseline, null, 2) + "\n", { flag: "wx" })
