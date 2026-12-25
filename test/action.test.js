@@ -448,3 +448,28 @@ test("an unknown config key fails the action with exit 2 and names the key", () 
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+test("malformed baseline exits 2 with the path and no annotations", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-baseline-"))
+	try {
+		fs.writeFileSync(path.join(dir, "broken-baseline.json"), '{"version": 1, "findings": [')
+
+		const run = runAction(
+			{
+				INPUT_PATHS: path.join(repoRoot, "examples", "clean"),
+				INPUT_BASELINE: "broken-baseline.json",
+				INPUT_ANNOTATE: "true",
+			},
+			dir,
+		)
+
+		assert.equal(run.result.status, 2, run.result.stdout)
+		assert.match(run.result.stdout, /broken-baseline\.json/)
+		assert.match(run.result.stdout, /Could not read baseline/)
+		assert.doesNotMatch(run.result.stdout, /::(?:error|warning) file=/)
+		assert.deepEqual(run.outputs, {})
+		assert.equal(run.summary, "")
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
