@@ -73,9 +73,18 @@ function appendSummary(markdown) {
 }
 
 async function run() {
+	const workspaceRoot = process.cwd()
 	const options = readOptions()
 	if (options.baseline && options.writeBaseline) {
 		throw new Error('Inputs "baseline" and "write-baseline" cannot be combined.')
+	}
+	if (options.workingDirectory !== "") {
+		for (const envKey of ["GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "GITHUB_EVENT_PATH"]) {
+			if (process.env[envKey]) {
+				process.env[envKey] = path.resolve(workspaceRoot, process.env[envKey])
+			}
+		}
+		process.chdir(path.resolve(workspaceRoot, options.workingDirectory))
 	}
 
 	let config = {}
@@ -113,8 +122,8 @@ async function run() {
 		}
 		for (const relative of changedFiles) {
 			if (!relative.endsWith(".rs")) continue
-			const absolute = path.resolve(relative)
-			const insideWorkspace = path.relative(process.cwd(), absolute)
+			const absolute = path.resolve(workspaceRoot, relative)
+			const insideWorkspace = path.relative(workspaceRoot, absolute)
 			if (insideWorkspace === "" || insideWorkspace === ".." || insideWorkspace.startsWith(".." + path.sep) || path.isAbsolute(insideWorkspace)) {
 				continue
 			}

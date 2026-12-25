@@ -8,6 +8,7 @@
  */
 
 const fs = require("node:fs")
+const path = require("node:path")
 
 function rawInput(name, env) {
 	const source = env || process.env
@@ -38,18 +39,34 @@ function pathsInput(env) {
 }
 
 function readOptions(env) {
+	const workingDirectory = rawInput("working-directory", env)
+	let baseDir = ""
+	if (workingDirectory !== "") {
+		baseDir = path.resolve(workingDirectory)
+		let stats
+		try {
+			stats = fs.statSync(baseDir)
+		} catch (error) {
+			throw new Error('Working directory "' + workingDirectory + '" does not exist: ' + error.message)
+		}
+		if (!stats.isDirectory()) {
+			throw new Error('Working directory "' + workingDirectory + '" is not a directory.')
+		}
+	}
 	const paths = pathsInput(env)
 	const pathsFile = rawInput("paths-file", env)
 	if (pathsFile) {
+		const resolvedPathsFile = baseDir ? path.resolve(baseDir, pathsFile) : pathsFile
 		let contents
 		try {
-			contents = fs.readFileSync(pathsFile, "utf8")
+			contents = fs.readFileSync(resolvedPathsFile, "utf8")
 		} catch (error) {
 			throw new Error('Could not read paths-file "' + pathsFile + '": ' + error.message)
 		}
 		paths.push(...contents.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#")))
 	}
 	return {
+		workingDirectory,
 		paths,
 		config: rawInput("config", env),
 		changedFilesOnly: booleanInput("changed-files-only", false, env),

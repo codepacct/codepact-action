@@ -7,6 +7,10 @@ branding:
   color: 'yellow'
 
 inputs:
+  working-directory:
+    description: 'Working directory used as the base for scan paths and output files.'
+    required: false
+    default: ''
   paths:
     description: 'Space separated paths or * and ** glob patterns to scan for Rust sources.'
     required: false

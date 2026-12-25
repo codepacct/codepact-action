@@ -84,6 +84,7 @@ test("paths drops blank lines and trims surrounding whitespace", () => {
 
 test("readOptions applies every documented default", () => {
 	assert.deepEqual(readOptions({}), {
+		workingDirectory: "",
 		paths: ["."],
 		config: "",
 		changedFilesOnly: false,

@@ -49,6 +49,7 @@ release; the full commit is visible in the tag.
 
 | Input | Default | Description |
 | --- | --- | --- |
+| `working-directory` | _none_ | Working directory used as the base for scan paths, configuration, baselines, and output files. Keeps the current working directory when empty. |
 | `paths` | `.` | Space or newline separated paths or glob patterns to scan. |
 | `paths-file` | empty | File with one additional path or glob per line. |
 | `changed-files-only` | `false` | Scan only Rust files changed in the pull request, using the pull request event's changed-file list. Ignored with a warning on non-pull-request events. |

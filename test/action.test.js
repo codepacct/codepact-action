@@ -448,3 +448,72 @@ test("an unknown config key fails the action with exit 2 and names the key", () 
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
+
+
+test("working-directory resolves nested scan paths and output files, keeps cwd when empty, and rejects missing or non-directory paths", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-workdir-"))
+	try {
+		// Root has a colliding broken enum that would fail if cwd were scanned instead of nested dir.
+		fs.writeFileSync(
+			path.join(dir, "root_broken.rs"),
+			"#[contracterror]\npub enum RootErr { A = 1, B = 1 }\n",
+		)
+		const nested = path.join(dir, "packages", "soroban", "contracts")
+		fs.mkdirSync(path.join(nested, "src"), { recursive: true })
+		fs.writeFileSync(
+			path.join(nested, "src", "lib.rs"),
+			"#[contracterror]\npub enum NestedErr { A = 100, B = 101 }\n",
+		)
+		fs.writeFileSync(
+			path.join(nested, "codepact.config.json"),
+			JSON.stringify({ ranges: { NestedErr: [100, 199] } }),
+		)
+
+		const nestedRun = runAction(
+			{
+				"INPUT_WORKING-DIRECTORY": "packages/soroban/contracts",
+				INPUT_PATHS: "src",
+				INPUT_CONFIG: "codepact.config.json",
+				"INPUT_MARKDOWN-OUT": "ERROR_CODES.md",
+				"INPUT_JSON-OUT": "report.json",
+				"INPUT_SARIF-OUT": "report.sarif",
+				"INPUT_WRITE-BASELINE": "baseline.json",
+			},
+			dir,
+		)
+		assert.equal(nestedRun.result.status, 0, nestedRun.result.stdout + nestedRun.result.stderr)
+		assert.equal(nestedRun.outputs.enums, "1")
+		assert.equal(nestedRun.outputs.errors, "0")
+		assert.equal(fs.existsSync(path.join(nested, "ERROR_CODES.md")), true)
+		assert.equal(fs.existsSync(path.join(nested, "report.json")), true)
+		assert.equal(fs.existsSync(path.join(nested, "report.sarif")), true)
+		assert.equal(fs.existsSync(path.join(nested, "baseline.json")), true)
+		assert.equal(fs.existsSync(path.join(dir, "ERROR_CODES.md")), false)
+
+		// Empty working-directory keeps current working directory.
+		const emptyWorkdirRun = runAction(
+			{ "INPUT_WORKING-DIRECTORY": "   ", INPUT_PATHS: "root_broken.rs" },
+			dir,
+		)
+		assert.equal(emptyWorkdirRun.result.status, 1)
+		assert.equal(emptyWorkdirRun.outputs.errors, "1")
+
+		// Missing directory fails with a clear message and exit 2.
+		const missingRun = runAction(
+			{ "INPUT_WORKING-DIRECTORY": "packages/does-not-exist", INPUT_PATHS: "." },
+			dir,
+		)
+		assert.equal(missingRun.result.status, 2)
+		assert.match(missingRun.result.stdout, /Working directory "packages\/does-not-exist" does not exist/)
+
+		// File instead of directory fails with a clear message and exit 2.
+		const fileRun = runAction(
+			{ "INPUT_WORKING-DIRECTORY": "root_broken.rs", INPUT_PATHS: "." },
+			dir,
+		)
+		assert.equal(fileRun.result.status, 2)
+		assert.match(fileRun.result.stdout, /Working directory "root_broken\.rs" is not a directory/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
