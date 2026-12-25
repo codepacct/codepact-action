@@ -59,6 +59,12 @@ test("paths defaults to the workspace root when the input is only whitespace", (
 	assert.deepEqual(pathsInput({ INPUT_PATHS: "   \n\t  " }), ["."])
 })
 
+test("empty and whitespace-only paths scan the workspace root", () => {
+	for (const paths of ["", "  \t\n"]) {
+		assert.deepEqual(pathsInput({ INPUT_PATHS: paths }), ["."])
+	}
+})
+
 test("paths splits on whitespace and on newlines", () => {
 	assert.deepEqual(pathsInput({ INPUT_PATHS: "contracts/  shared/\nlib/" }), [
 		"contracts/",
