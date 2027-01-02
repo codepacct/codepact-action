@@ -1,11 +1,11 @@
 const fs = require("node:fs")
+const { spawnSync } = require("node:child_process")
 
-const MARKER = "<!-- codepact-registry -->"
+const MARKER = "<!-- codepact-registry-comment -->"
 
 function eventPullRequestNumber(env) {
 	const eventPath = env.GITHUB_EVENT_PATH
 	if (!eventPath) return null
-
 	try {
 		const event = JSON.parse(fs.readFileSync(eventPath, "utf8"))
 		return event.pull_request && event.pull_request.number

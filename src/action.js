@@ -13,6 +13,8 @@
 
 const fs = require("node:fs")
 const path = require("node:path")
+const os = require("node:os")
+const { spawnSync } = require("node:child_process")
 
 const { parseContractErrors } = require("./parse.js")
 const { analyze, summarize } = require("./analyze.js")
@@ -60,6 +62,72 @@ function collectRustFiles(root) {
 	return found.sort()
 }
 
+function scanEnums(patterns) {
+	const enums = []
+	const seenFiles = new Set()
+	for (const pattern of patterns) {
+		for (const target of expandPath(pattern)) {
+			for (const file of collectRustFiles(target)) {
+				const absolute = path.resolve(file)
+				if (seenFiles.has(absolute)) continue
+				seenFiles.add(absolute)
+				const source = fs.readFileSync(file, "utf8")
+				if (!source.includes("contracterror")) continue
+				enums.push(...parseContractErrors(source, path.relative(process.cwd(), file) || file))
+			}
+		}
+	}
+	return enums
+}
+
+function loadBaseEnums(baseRef, patterns) {
+	if (!baseRef) return undefined
+
+	const original = process.cwd()
+	const temp = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-base-"))
+	fs.rmdirSync(temp)
+	try {
+		const candidates = [baseRef, "origin/" + baseRef, "refs/remotes/origin/" + baseRef]
+		let resolved
+		for (const candidate of candidates) {
+			const check = spawnSync("git", ["rev-parse", "--verify", candidate + "^{commit}"], {
+				cwd: original,
+				encoding: "utf8",
+			})
+			if (check.status === 0) {
+				resolved = candidate
+				break
+			}
+		}
+		if (!resolved) {
+			const fetched = spawnSync("git", ["fetch", "origin", baseRef, "--no-tags", "--depth=1"], {
+				cwd: original,
+				encoding: "utf8",
+				timeout: 30000,
+			})
+			if (fetched.status !== 0) return undefined
+			resolved = "FETCH_HEAD"
+		}
+
+		const worktree = spawnSync("git", ["worktree", "add", "--detach", temp, resolved], {
+			cwd: original,
+			encoding: "utf8",
+		})
+		if (worktree.status !== 0) return undefined
+
+		process.chdir(temp)
+		return scanEnums(patterns)
+	} catch (error) {
+		return undefined
+	} finally {
+		try {
+			process.chdir(original)
+		} catch (error) {}
+		spawnSync("git", ["worktree", "remove", "--force", temp], { cwd: original, encoding: "utf8" })
+		if (fs.existsSync(temp)) fs.rmSync(temp, { recursive: true, force: true })
+	}
+}
+
 function setOutput(name, value) {
 	const file = process.env.GITHUB_OUTPUT
 	if (!file) return
@@ -83,6 +151,8 @@ async function run() {
 		config = loadConfig(options.config)
 	}
 
+	const enums = scanEnums(options.paths)
+	const baseEnums = loadBaseEnums(process.env.GITHUB_BASE_REF, options.paths)
 	let changedFiles = null
 	if (options.changedFilesOnly) {
 		const changed = await resolveChangedFiles(process.env, options.githubToken)
