@@ -113,6 +113,9 @@ test("duplicate literal and overlapping glob paths scan one file once", () => {
 	const file = "examples/broken/router_error.rs"
 	const scan = (paths) => runAction({ INPUT_PATHS: paths, INPUT_ANNOTATE: "true" })
 	const single = scan(file)
+
+	assert.equal(single.result.status, 1, single.result.stdout)
+	assert.deepEqual(single.outputs, {
 	const expectedOutputs = {
 		version: VENDORED_CORE_COMMIT,
 		errors: "1",
