@@ -11,6 +11,14 @@ inputs:
     description: 'Space separated paths or * and ** glob patterns to scan for Rust sources.'
     required: false
     default: '.'
+  paths-file:
+    description: 'File containing one additional scan path per line; lines beginning with # are ignored.'
+    required: false
+    default: ''
+  changed-files-only:
+    description: 'Scan only files changed in the pull request. Ignored with a warning on non-pull-request events.'
+    required: false
+    default: 'false'
   config:
     description: 'Path to a codepact.config.json declaring per-enum ranges and ignored rules.'
     required: false
@@ -31,6 +39,10 @@ inputs:
     description: 'Emit GitHub annotations so findings appear on the diff.'
     required: false
     default: 'true'
+  annotate-warnings:
+    description: 'Emit GitHub annotations for warning-severity findings when annotate is true.'
+    required: false
+    default: 'true'
   summary:
     description: 'Write a registry table to the job summary.'
     required: false
@@ -39,10 +51,26 @@ inputs:
     description: 'Optional file path to write the Markdown error-code registry to.'
     required: false
     default: ''
+  json-out:
+    description: 'Optional path to write the core-compatible JSON report.'
+    required: false
+    default: ''
+  sarif-out:
+    description: 'Optional path to write SARIF 2.1.0 results for code scanning.'
+    required: false
+    default: ''
   fail-on-findings:
     description: 'Set to false to report findings without failing the build.'
     required: false
     default: 'true'
+  comment:
+    description: 'Post or update a sticky registry comment on pull requests.'
+    required: false
+    default: 'false'
+  github-token:
+    description: 'GitHub token used for changed-files-only pull request files and sticky pull-request comments.'
+    required: false
+    default: '${{ github.token }}'
 
 outputs:
   version:

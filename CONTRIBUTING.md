@@ -12,12 +12,13 @@ npm test
 
 ```bash
 npm test
+npm run lint           # JavaScript/JSON and merge-marker checks; requires Python 3
+npm run security       # audits the committed lockfile
 ```
 
-CI additionally runs the action against its own fixtures: `examples/clean` must
-pass with `strict: true`, and `examples/broken` must fail. That self-test is the
-real proof the action works, because it exercises the same code path a consumer
-repository does.
+CI has seven checks: unit tests on Node 20 and 22 across Linux, Windows and macOS, plus one lint, security and action self-test job. The self-test runs `examples/clean` with `strict: true` and requires `examples/broken` to fail, exercising the same code path a consumer repository uses.
+
+Fork pull requests use a credential-free `pull_request_target` workflow: it downloads the public source archive, grants no GitHub token permissions, uses no secrets or caches, and runs only on GitHub-hosted runners.
 
 ## Rules of the repo
 

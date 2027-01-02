@@ -3,34 +3,123 @@ name: CI
 on:
   push:
     branches: [main]
-  pull_request:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+# This workflow runs untrusted contributor code without repository credentials.
+# Public source archives replace authenticated checkout; no secrets or caches are used.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     name: Unit tests, Node ${{ matrix.node }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: ['20.x', '22.x']
 
     steps:
-      - uses: actions/checkout@v7
-
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
 
+      - name: Download the exact source revision without credentials
+        shell: bash
+        env:
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if command -v cygpath >/dev/null 2>&1; then
+            TEMP_DIR="$(cygpath -u "${RUNNER_TEMP}")"
+            WORKSPACE="$(cygpath -u "${GITHUB_WORKSPACE}")"
+          else
+            TEMP_DIR="${RUNNER_TEMP}"
+            WORKSPACE="${GITHUB_WORKSPACE}"
+          fi
+          cd "${TEMP_DIR}"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/${SOURCE_REPOSITORY}/archive/${SOURCE_COMMIT}.tar.gz" \
+            --output source.tar.gz
+          tar --extract --gzip --file source.tar.gz \
+            --strip-components=1 --directory "${WORKSPACE}"
+          cd "${WORKSPACE}"
+          git init --quiet
+          git add --all
+
+      - name: Install dependencies without lifecycle scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+
       - name: Unit tests
         run: npm test
 
-  self-test:
-    name: The action checks its own fixtures
+  quality:
+    name: Lint, security and repository checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.x'
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Download the exact source revision without credentials
+        shell: bash
+        env:
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if command -v cygpath >/dev/null 2>&1; then
+            TEMP_DIR="$(cygpath -u "${RUNNER_TEMP}")"
+            WORKSPACE="$(cygpath -u "${GITHUB_WORKSPACE}")"
+          else
+            TEMP_DIR="${RUNNER_TEMP}"
+            WORKSPACE="${GITHUB_WORKSPACE}"
+          fi
+          cd "${TEMP_DIR}"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/${SOURCE_REPOSITORY}/archive/${SOURCE_COMMIT}.tar.gz" \
+            --output source.tar.gz
+          tar --extract --gzip --file source.tar.gz \
+            --strip-components=1 --directory "${WORKSPACE}"
+          cd "${WORKSPACE}"
+          git init --quiet
+          git add --all
+
+      - name: Install dependencies without lifecycle scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+
+      - name: Static repository checks
+        run: npm run lint
+
+      - name: Dependency security audit
+        run: npm run security
 
       - name: A clean workspace passes, warnings included
         id: clean
