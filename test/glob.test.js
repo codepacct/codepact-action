@@ -43,6 +43,30 @@ test("star and question mark expand path segments", () => workspace((root) => {
 	assert.match(result.stdout, /scanned 2 enum/)
 }))
 
+test("a file glob scans only the matching Rust files", () => workspace((root) => {
+	const src = path.join(root, "contracts", "alpha", "src")
+	fs.writeFileSync(path.join(src, "other.rs"), "#[contracterror]\nenum Other { A = 300 }")
+
+	const pattern = "contracts/*/src/error.rs"
+	assert.deepEqual(expandPath(path.join(root, pattern)).sort(), [
+		path.join(src, "error.rs"),
+		path.join(root, "contracts", "beta", "src", "error.rs"),
+	])
+
+	const result = run(root, pattern)
+	assert.equal(result.status, 0, result.stdout + result.stderr)
+	assert.match(result.stdout, /scanned 2 enum/)
+}))
+
+test("a question mark matches exactly one character in a directory name", () => workspace((root) => {
+	const contracts = path.join(root, "contracts")
+	const single = path.join(contracts, "a", "src")
+	fs.mkdirSync(single, { recursive: true })
+	fs.mkdirSync(path.join(contracts, "ab", "src"), { recursive: true })
+
+	assert.deepEqual(expandPath(path.join(contracts, "?", "src")), [single])
+}))
+
 test("globstar matches zero and multiple directory levels without duplicate scans", () => workspace((root) => {
 	fs.writeFileSync(path.join(root, "contracts", "top.rs"), "#[contracterror]\nenum Top { A = 300 }")
 	const result = run(root, "contracts/**/*.rs contracts/*/src")
@@ -101,4 +125,26 @@ test("GitHub's hyphenated fail-on-findings input enables soft mode", () => works
 	})
 	assert.equal(result.status, 0, result.stdout)
 	assert.match(result.stdout, /1 error/)
+}))
+
+test("forward-slash paths work on every platform", () => workspace((root) => {
+	const literal = "contracts/alpha/src/error.rs"
+	assert.deepEqual(expandPath(literal), [literal])
+	const direct = run(root, literal)
+	assert.equal(direct.status, 0, direct.stdout + direct.stderr)
+	assert.match(direct.stdout, /scanned 1 enum/)
+	const glob = run(root, "contracts/*/src/*.rs")
+	assert.equal(glob.status, 0, glob.stdout + glob.stderr)
+	assert.match(glob.stdout, /scanned 2 enum/)
+}))
+
+test("backslash paths resolve on Windows", { skip: path.sep !== "\\" }, () => workspace((root) => {
+	const literal = "contracts\\alpha\\src\\error.rs"
+	assert.deepEqual(expandPath(literal), [literal])
+	const direct = run(root, literal)
+	assert.equal(direct.status, 0, direct.stdout + direct.stderr)
+	assert.match(direct.stdout, /scanned 1 enum/)
+	const glob = run(root, "contracts\\*\\src\\*.rs")
+	assert.equal(glob.status, 0, glob.stdout + glob.stderr)
+	assert.match(glob.stdout, /scanned 2 enum/)
 }))
