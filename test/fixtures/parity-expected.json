@@ -99,8 +99,8 @@
         ],
         "severity": "error",
         "file": "collide.rs",
-        "line": 9,
-        "message": "AError (collide.rs) and BError (collide.rs) both define code 2. A caller that only sees the numeric code cannot tell which contract rejected the call."
+        "line": 13,
+        "message": "AError::Two (collide.rs) and BError::First (collide.rs) both define code 2. A caller that only sees the numeric code cannot tell which contract rejected the call."
       }
     ],
     "counts": {
