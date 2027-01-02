@@ -1,0 +1,91 @@
+name: Release
+
+# Move the floating `v1` tag onto the commit of a published release.
+#
+# Publishing a release is the single audit point for a version: the workflow
+# refuses to move the tag unless CHANGELOG.md already documents that version,
+# so the tag and the changelog cannot drift apart.
+on:
+  release:
+    types: [published]
+
+# A published release only needs to read the tagged commit and move a tag.
+# `contents: write` is the minimum that permits force-updating `v1`; no other
+# permission is granted.
+permissions:
+  contents: write
+
+# Serialize tag moves so two releases published at once cannot race and leave
+# `v1` on the older commit.
+concurrency:
+  group: release-v1
+  cancel-in-progress: false
+
+jobs:
+  move-v1:
+    name: Validate changelog and move v1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the released commit
+        uses: actions/checkout@v4
+        with:
+          # The full history and tags are needed to resolve the release commit
+          # and to repoint the existing `v1` tag.
+          fetch-depth: 0
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: true
+          token: ${{ github.token }}
+
+      - name: Verify the release is documented in CHANGELOG.md
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "${RELEASE_TAG}" ]; then
+            echo "::error::No release tag was provided by the release event."
+            exit 1
+          fi
+
+          if ! [[ "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '${RELEASE_TAG}' is not a v-prefixed semantic version."
+            exit 1
+          fi
+
+          # CHANGELOG entries are written without the leading `v`, e.g. `## [1.2.3]`.
+          VERSION="${RELEASE_TAG#v}"
+
+          if ! grep --fixed-strings --quiet "## [${VERSION}]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no entry for ${VERSION}. Add a '## [${VERSION}]' section before publishing this release."
+            exit 1
+          fi
+
+          echo "CHANGELOG.md documents ${VERSION}."
+
+      - name: Force-update v1 to the released commit
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Resolve the commit the release tag points at, peeling annotated tags.
+          RELEASED_COMMIT="$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")"
+          echo "Released commit: ${RELEASED_COMMIT}"
+
+          CURRENT_V1="$(git rev-parse --verify --quiet 'refs/tags/v1^{commit}' || true)"
+          if [ "${CURRENT_V1}" = "${RELEASED_COMMIT}" ]; then
+            echo "v1 already points at ${RELEASED_COMMIT}; nothing to do."
+            exit 0
+          fi
+
+          # Move the lightweight floating tag and publish it. `--force` is
+          # required because v1 already exists and is intentionally rewritten
+          # on every release.
+          git tag --force v1 "${RELEASED_COMMIT}"
+          git push --force origin "refs/tags/v1"
+
+          echo "Moved v1 to ${RELEASED_COMMIT}."

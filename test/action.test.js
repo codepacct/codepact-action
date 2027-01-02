@@ -92,6 +92,25 @@ test("broken fixture fails with exit 1, writes outputs, and omits summary when d
 	assert.match(run.markdownOut, /code-collision/)
 })
 
+test("local runs without GitHub output files preserve exit codes and stdout summaries", () => {
+	for (const [fixture, status, summary] of [
+		["clean", 0, "Codepact scanned 1 enum(s): 0 error(s), 0 warning(s)."],
+		["broken", 1, "Codepact scanned 2 enum(s): 2 error(s), 1 warning(s)."],
+	]) {
+		const run = runAction({
+			INPUT_PATHS: "examples/" + fixture,
+			// spawnSync omits undefined environment values, even inside CI.
+			GITHUB_OUTPUT: undefined,
+			GITHUB_STEP_SUMMARY: undefined,
+		})
+		assert.ifError(run.result.error)
+		assert.equal(run.result.status, status, fixture + ": " + run.result.stdout + run.result.stderr)
+		assert.equal(run.result.stdout.trim(), summary, fixture)
+		assert.deepEqual(run.outputs, {}, fixture)
+		assert.equal(run.summary, "", fixture)
+	}
+})
+
 test("duplicate literal and overlapping glob paths scan one file once", () => {
 	const file = "examples/broken/router_error.rs"
 	const scan = (paths) => runAction({ INPUT_PATHS: paths, INPUT_ANNOTATE: "true" })
@@ -143,6 +162,21 @@ test("strict mode promotes warning-only findings to exit 1 unless fail-on-findin
 	}
 })
 
+test("warnings-only fixture exits 0 without strict and 1 with strict", () => {
+	// examples/warnings has an implicit discriminant and two overlapping ranges,
+	// so it reports warnings but no errors. That is exactly the case `strict`
+	// exists for: the same workspace must pass by default and fail when strict.
+	const relaxed = runAction({ INPUT_PATHS: "examples/warnings", INPUT_STRICT: "false" })
+	assert.equal(relaxed.result.status, 0, relaxed.result.stdout)
+	assert.equal(relaxed.outputs.errors, "0")
+	assert.ok(Number(relaxed.outputs.warnings) > 0, "fixture should produce at least one warning")
+
+	const strict = runAction({ INPUT_PATHS: "examples/warnings", INPUT_STRICT: "true" })
+	assert.equal(strict.result.status, 1, strict.result.stdout)
+	assert.equal(strict.outputs.errors, "0")
+	assert.equal(strict.outputs.warnings, relaxed.outputs.warnings)
+})
+
 test("execution errors always exit 2 even when fail-on-findings is false", () => {
 	const missingPath = runAction({
 		INPUT_PATHS: "does-not-exist",
@@ -158,6 +192,30 @@ test("execution errors always exit 2 even when fail-on-findings is false", () =>
 	})
 	assert.equal(badConfig.result.status, 2)
 	assert.match(badConfig.result.stdout, /Could not read config/)
+})
+
+test("comment permission errors warn and leave the action exit status unchanged", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-comment-"))
+	try {
+		const eventPath = path.join(dir, "event.json")
+		fs.writeFileSync(eventPath, JSON.stringify({ pull_request: { number: 42 } }))
+
+		const run = runAction({
+			INPUT_PATHS: "examples/clean",
+			INPUT_COMMENT: "true",
+			GITHUB_EVENT_NAME: "pull_request",
+			GITHUB_EVENT_PATH: eventPath,
+			GITHUB_REPOSITORY: "codepacct/codepact-action",
+			GITHUB_TOKEN: "",
+			"INPUT_GITHUB-TOKEN": "",
+		})
+
+		assert.equal(run.result.status, 0, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /::warning title=Codepact comment::/)
+		assert.match(run.result.stdout, /no GitHub token was provided/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
 })
 
 test("conflicting baseline inputs fail before config or scan paths are read", () => {
@@ -181,6 +239,24 @@ test("conflicting baseline inputs fail before config or scan paths are read", ()
 		assert.deepEqual(run.outputs, {}, name)
 		assert.equal(run.summary, "", name)
 		assert.equal(run.markdownOut, null, name)
+	}
+})
+
+test("malformed baseline JSON exits 2, names the path, and emits no finding annotations", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-malformed-baseline-"))
+	try {
+		fs.writeFileSync(path.join(dir, "error.rs"), "#[contracterror]\npub enum Error { A = 100, B = 100 }\n")
+		const baselinePath = "bad-baseline.json"
+		fs.writeFileSync(path.join(dir, baselinePath), '{"version": 1, "findings": [')
+
+		const run = runAction({ INPUT_PATHS: ".", INPUT_BASELINE: baselinePath, INPUT_ANNOTATE: "true" }, dir)
+
+		assert.equal(run.result.status, 2, run.result.stdout + run.result.stderr)
+		assert.match(run.result.stdout, /bad-baseline\.json/)
+		assert.doesNotMatch(run.result.stdout, /::(error|warning) file=/)
+		assert.match(run.result.stdout, /^::error title=Codepact::Could not read baseline "bad-baseline\.json":/m)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
 	}
 })
 
@@ -354,6 +430,43 @@ test("zero-enum scan does not emit a warning annotation when annotate is false",
 		assert.equal(withoutAnnotation.result.status, 0, withoutAnnotation.result.stdout)
 		assert.equal(withoutAnnotation.outputs.enums, "0")
 		assert.doesNotMatch(withoutAnnotation.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+test("annotate-warnings defaults to true and filters warning annotations when false", () => {
+	const defaultRun = runAction({
+		INPUT_PATHS: "examples/broken/router_error.rs",
+		INPUT_ANNOTATE: "true",
+	})
+	assert.equal(defaultRun.result.status, 1)
+	assert.match(defaultRun.result.stdout, /^::error /m)
+	assert.match(defaultRun.result.stdout, /^::warning /m)
+
+	const errorsOnlyRun = runAction({
+		INPUT_PATHS: "examples/broken/router_error.rs",
+		INPUT_ANNOTATE: "true",
+		"INPUT_ANNOTATE-WARNINGS": "false",
+	})
+	assert.equal(errorsOnlyRun.result.status, 1)
+	assert.match(errorsOnlyRun.result.stdout, /^::error /m)
+	assert.doesNotMatch(errorsOnlyRun.result.stdout, /^::warning /m)
+	assert.equal(errorsOnlyRun.outputs.errors, defaultRun.outputs.errors)
+	assert.equal(errorsOnlyRun.outputs.warnings, defaultRun.outputs.warnings)
+})
+
+test("an unknown config key fails the action with exit 2 and names the key", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-config-"))
+	try {
+		fs.writeFileSync(path.join(dir, "error.rs"), "#[contracterror]\npub enum Error { A = 100 }\n")
+		const env = { INPUT_PATHS: "error.rs", INPUT_CONFIG: "codepact.config.json" }
+		const configPath = path.join(dir, "codepact.config.json")
+
+		fs.writeFileSync(configPath, JSON.stringify({ range: { Error: [100, 199] } }))
+		const typo = runAction(env, dir)
+		assert.equal(typo.result.status, 2, typo.result.stdout + typo.result.stderr)
+		assert.match(typo.result.stdout, /Unknown top-level key "range"/)
+
+		fs.writeFileSync(configPath, JSON.stringify({ ranges: { Error: [100, 199] } }))
+		const valid = runAction(env, dir)
+		assert.equal(valid.result.status, 0, valid.result.stdout + valid.result.stderr)
+		assert.equal(valid.outputs.errors, "0")
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
@@ -367,6 +480,26 @@ test("scan with enums does not emit zero-enum warning", () => {
 		assert.equal(withEnum.result.status, 0, withEnum.result.stdout)
 		assert.equal(withEnum.outputs.enums, "1")
 		assert.doesNotMatch(withEnum.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+test("malformed baseline exits 2 with the path and no annotations", () => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-baseline-"))
+	try {
+		fs.writeFileSync(path.join(dir, "broken-baseline.json"), '{"version": 1, "findings": [')
+
+		const run = runAction(
+			{
+				INPUT_PATHS: path.join(repoRoot, "examples", "clean"),
+				INPUT_BASELINE: "broken-baseline.json",
+				INPUT_ANNOTATE: "true",
+			},
+			dir,
+		)
+
+		assert.equal(run.result.status, 2, run.result.stdout)
+		assert.match(run.result.stdout, /broken-baseline\.json/)
+		assert.match(run.result.stdout, /Could not read baseline/)
+		assert.doesNotMatch(run.result.stdout, /::(?:error|warning) file=/)
+		assert.deepEqual(run.outputs, {})
+		assert.equal(run.summary, "")
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true })
 	}

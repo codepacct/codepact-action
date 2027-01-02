@@ -86,6 +86,8 @@ test("readOptions applies every documented default", () => {
 	assert.deepEqual(readOptions({}), {
 		paths: ["."],
 		config: "",
+		changedFilesOnly: false,
+		githubToken: "",
 		baseline: "",
 		writeBaseline: "",
 		markdownOut: "",
@@ -93,7 +95,9 @@ test("readOptions applies every documented default", () => {
 		sarifOut: "",
 		strict: false,
 		annotate: true,
+		annotateWarnings: true,
 		summary: true,
+		comment: false,
 		failOnFindings: true,
 	})
 })

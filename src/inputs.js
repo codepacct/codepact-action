@@ -52,14 +52,18 @@ function readOptions(env) {
 	return {
 		paths,
 		config: rawInput("config", env),
+		changedFilesOnly: booleanInput("changed-files-only", false, env),
 		baseline: rawInput("baseline", env),
 		writeBaseline: rawInput("write-baseline", env),
 		markdownOut: rawInput("markdown-out", env),
 		jsonOut: rawInput("json-out", env),
 		sarifOut: rawInput("sarif-out", env),
+		githubToken: rawInput("github-token", env),
 		strict: booleanInput("strict", false, env),
 		annotate: booleanInput("annotate", true, env),
+		annotateWarnings: booleanInput("annotate-warnings", true, env),
 		summary: booleanInput("summary", true, env),
+		comment: booleanInput("comment", false, env),
 		failOnFindings: booleanInput("fail-on-findings", true, env),
 	}
 }
