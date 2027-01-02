@@ -97,53 +97,8 @@ paths are scanned only once.
 duplicate identity, or an identity for an unknown rule fails the run instead of
 being ignored.
 
-## Post a sticky pull request comment
-
-Set `comment: true` to upsert a single registry comment on a pull request. The
-action edits the same comment on later runs instead of adding another one.
-It does nothing on push events.
-
-The workflow needs `pull-requests: write` permission:
-
-```yaml
-permissions:
-  contents: read
-  pull-requests: write
-
-steps:
-  - uses: actions/checkout@v4
-  - uses: codepacct/codepact-action@v1
-    with:
-      paths: contracts/
-      comment: true
-```
-
-If the token is missing or lacks that permission, the action emits a warning and
-continues without failing the build.
-
-## Upload findings to code scanning
-
-Set `sarif-out` to write a SARIF file even when findings fail the Codepact step. The file contains findings remaining after any configured baseline is applied. Upload it in a subsequent step, including on failure:
-
-```yaml
-permissions:
-  contents: read
-  security-events: write
-
-steps:
-  - uses: actions/checkout@v4
-  - uses: codepacct/codepact-action@v1
-    with:
-      paths: contracts/
-      sarif-out: codepact.sarif
-  - name: Upload Codepact SARIF
-    if: always()
-    uses: github/codeql-action/upload-sarif@v3
-    with:
-      sarif_file: codepact.sarif
-```
-
-The upload step requires the repository's code scanning permissions and a SARIF file produced by the preceding step. If Codepact fails before analysis (for example, an unreadable input), no SARIF file is produced.
+See [Troubleshooting](docs/TROUBLESHOOTING.md) for exact failure messages and
+fixes for common path, scan, baseline, and config problems.
 
 ## Outputs
 
