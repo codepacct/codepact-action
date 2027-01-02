@@ -35,6 +35,21 @@ security audit: unsupported Rust syntax can result in missed findings.
 Pin a commit or a release tag in production. `v1` follows the latest compatible
 release; the full commit is visible in the tag.
 
+## Releases
+
+`v1` is a floating tag that always points at the newest compatible release. It
+is not moved by hand: publishing a GitHub release runs the `release` workflow
+([`.github/workflows/release.yml`](.github/workflows/release.yml)), which
+
+1. checks that `CHANGELOG.md` already has a `## [<version>]` entry for the
+   released version and fails the release if it does not, then
+2. force-updates `v1` to the released commit using only the `contents: write`
+   permission.
+
+To cut a release, add the changelog entry, commit it to `main`, and publish a
+`v<version>` release. The workflow moves `v1` for you, so the tag and the
+changelog stay in step.
+
 ## What it catches
 
 | Rule | Severity | The mistake |
@@ -51,18 +66,24 @@ release; the full commit is visible in the tag.
 | --- | --- | --- |
 | `paths` | `.` | Space or newline separated paths or glob patterns to scan. |
 | `paths-file` | empty | File with one additional path or glob per line. |
+| `changed-files-only` | `false` | Scan only Rust files changed in the pull request, using the pull request event's changed-file list. Ignored with a warning on non-pull-request events. |
 | `config` | _none_ | Path to a `codepact.config.json` declaring per-enum ranges and ignored rules. |
 | `baseline` | _none_ | Path to a baseline of accepted findings. Only findings absent from it fail the build. |
 | `write-baseline` | _none_ | Write the current findings to this path as a baseline. The run reports but does not fail. |
 | `strict` | `false` | Treat warnings as failures. |
 | `annotate` | `true` | Emit [GitHub annotations](docs/ANNOTATIONS.md) on the diff. |
+| `annotate-warnings` | `true` | Emit annotations for warning-severity findings when `annotate` is `true`. |
 | `summary` | `true` | Write the registry table to the job summary. |
 | `markdown-out` | _none_ | Also write the Markdown registry to this file. |
 | `json-out` | _none_ | Write the core-compatible JSON report to this path, relative to the working directory. |
 | `sarif-out` | _none_ | Write reported findings as SARIF 2.1.0 for code scanning. |
 | `fail-on-findings` | `true` | Set to `false` to report without failing the build. |
+| `comment` | `false` | Post or update one sticky registry comment on a pull request. |
+| `github-token` | `${{ github.token }}` | GitHub token used for `changed-files-only` pull request files and the sticky comment. |
 
 `paths-file` is read relative to the workspace. Blank lines and lines starting with `#` (after trimming whitespace) are ignored; other lines are appended to `paths` as individual paths, including spaces within a line. The default `paths: .` still applies unless overridden.
+
+`changed-files-only` restricts the scan to `.rs` files listed for the pull request in `GITHUB_EVENT_PATH`. The action asks the GitHub pull request files API for that PR's files instead of running `git diff`, ignores deleted files, and still applies `paths`/`paths-file` so configured scope is preserved. On any event other than `pull_request` or `pull_request_target`, the input is ignored with a warning and the configured paths are scanned normally. The default `github-token` needs pull-request read access, so a workflow with restricted permissions should grant `pull-requests: read`.
 
 `paths` accepts `*` and `?` within a path component and `**` for zero or more
 directories, for example `contracts/*/src` or `contracts/**/*.rs`. Each glob
@@ -75,6 +96,30 @@ paths are scanned only once.
 `baseline` and `write-baseline` cannot be combined. A malformed baseline, a
 duplicate identity, or an identity for an unknown rule fails the run instead of
 being ignored.
+
+## Post a sticky pull request comment
+
+Set `comment: true` to upsert a single registry comment on a pull request. The
+action edits the same comment on later runs instead of adding another one.
+It does nothing on push events.
+
+The workflow needs `pull-requests: write` permission:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+
+steps:
+  - uses: actions/checkout@v4
+  - uses: codepacct/codepact-action@v1
+    with:
+      paths: contracts/
+      comment: true
+```
+
+If the token is missing or lacks that permission, the action emits a warning and
+continues without failing the build.
 
 ## Upload findings to code scanning
 
