@@ -29,7 +29,7 @@ jobs:
 
     steps:
       - name: Check out the released commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # The full history and tags are needed to resolve the release commit
           # and to repoint the existing `v1` tag.
