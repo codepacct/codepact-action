@@ -2,7 +2,17 @@
 
 ## [Unreleased]
 
-No unreleased changes.
+### Added
+
+- A `release` workflow that runs on a published release, refuses to continue
+  unless `CHANGELOG.md` documents the version, and force-updates the floating
+  `v1` tag to the released commit. It requests only `contents: write`.
+
+### Fixed
+
+- `code-collision` annotations now land on the colliding variant's line, one per
+  shared code, and name the variant on each side. Baselines that accepted a
+  collision of several codes must be regenerated.
 
 ## [0.2.0] - 2026-11-29
 
