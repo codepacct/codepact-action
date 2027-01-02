@@ -430,6 +430,11 @@ test("zero-enum scan does not emit a warning annotation when annotate is false",
 		assert.equal(withoutAnnotation.result.status, 0, withoutAnnotation.result.stdout)
 		assert.equal(withoutAnnotation.outputs.enums, "0")
 		assert.doesNotMatch(withoutAnnotation.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
 test("annotate-warnings defaults to true and filters warning annotations when false", () => {
 	const defaultRun = runAction({
 		INPUT_PATHS: "examples/broken/router_error.rs",
@@ -480,6 +485,11 @@ test("scan with enums does not emit zero-enum warning", () => {
 		assert.equal(withEnum.result.status, 0, withEnum.result.stdout)
 		assert.equal(withEnum.outputs.enums, "1")
 		assert.doesNotMatch(withEnum.result.stdout, /::warning title=Codepact::No #\[contracterror\] enums found/)
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true })
+	}
+})
+
 test("malformed baseline exits 2 with the path and no annotations", () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "codepact-action-baseline-"))
 	try {
