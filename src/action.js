@@ -17,11 +17,15 @@ const path = require("node:path")
 const { parseContractErrors } = require("./parse.js")
 const { analyze, summarize } = require("./analyze.js")
 const { createBaseline, compareBaseline } = require("./baseline.js")
+const { loadConfig } = require("./config.js")
 const { toAnnotations } = require("./annotate.js")
 const { toMarkdown } = require("./registry.js")
+const { toSarif } = require("./sarif.js")
 const { readOptions } = require("./inputs.js")
 const { VENDORED_CORE_COMMIT } = require("./version.js")
 const { expandPath } = require("./glob.js")
+const { resolveChangedFiles, matchesScanTargets } = require("./diff.js")
+const { postStickyComment } = require("./github-comments.js")
 
 const SKIPPED_DIRECTORIES = new Set([".git", "node_modules", "target", "dist", "build"])
 
@@ -68,7 +72,7 @@ function appendSummary(markdown) {
 	fs.appendFileSync(file, markdown + "\n")
 }
 
-function run() {
+async function run() {
 	const options = readOptions()
 	if (options.baseline && options.writeBaseline) {
 		throw new Error('Inputs "baseline" and "write-baseline" cannot be combined.')
@@ -76,31 +80,74 @@ function run() {
 
 	let config = {}
 	if (options.config !== "") {
-		try {
-			config = JSON.parse(fs.readFileSync(options.config, "utf8"))
-		} catch (error) {
-			throw new Error('Could not read config "' + options.config + '": ' + error.message)
+		config = loadConfig(options.config)
+	}
+
+	let changedFiles = null
+	if (options.changedFilesOnly) {
+		const changed = await resolveChangedFiles(process.env, options.githubToken)
+		if (changed.applicable) {
+			changedFiles = changed.files
+		} else {
+			process.stdout.write(
+				"::warning title=Codepact::Input \"changed-files-only\" was ignored because event \"" +
+					(changed.eventName || "unknown") +
+					"\" is not a pull request.\n",
+			)
+		}
+	}
+
+	const seenFiles = new Set()
+	const sourceFiles = []
+	const addSourceFile = (file) => {
+		const absolute = path.resolve(file)
+		if (seenFiles.has(absolute)) return
+		seenFiles.add(absolute)
+		sourceFiles.push(absolute)
+	}
+
+	if (changedFiles !== null) {
+		const targets = []
+		for (const pattern of options.paths) {
+			targets.push(...expandPath(pattern))
+		}
+		for (const relative of changedFiles) {
+			if (!relative.endsWith(".rs")) continue
+			const absolute = path.resolve(relative)
+			const insideWorkspace = path.relative(process.cwd(), absolute)
+			if (insideWorkspace === "" || insideWorkspace === ".." || insideWorkspace.startsWith(".." + path.sep) || path.isAbsolute(insideWorkspace)) {
+				continue
+			}
+			if (!matchesScanTargets(absolute, targets)) continue
+			let stats
+			try {
+				stats = fs.statSync(absolute)
+			} catch (error) {
+				if (error.code === "ENOENT" || error.code === "ENOTDIR") continue
+				throw new Error('Path "' + absolute + '" could not be read: ' + error.message)
+			}
+			if (stats.isFile()) addSourceFile(absolute)
+		}
+	} else {
+		for (const pattern of options.paths) {
+			for (const target of expandPath(pattern)) {
+				for (const file of collectRustFiles(target)) {
+					addSourceFile(file)
+				}
+			}
 		}
 	}
 
 	const enums = []
-	const seenFiles = new Set()
-	for (const pattern of options.paths) {
-		for (const target of expandPath(pattern)) {
-			for (const file of collectRustFiles(target)) {
-				const absolute = path.resolve(file)
-				if (seenFiles.has(absolute)) continue
-				seenFiles.add(absolute)
-				const source = fs.readFileSync(file, "utf8")
-				// Cheap pre-filter: skip files that cannot possibly contain the
-				// attribute. This only needs to be a safe superset of what
-				// parseContractErrors recognises (including qualified paths such
-				// as `#[core::contracterror]`), so a plain substring check on the
-				// word is enough and avoids running the full parser on every file.
-				if (!source.includes("contracterror")) continue
-				enums.push(...parseContractErrors(source, path.relative(process.cwd(), file) || file))
-			}
-		}
+	for (const file of sourceFiles) {
+		const source = fs.readFileSync(file, "utf8")
+		// Cheap pre-filter: skip files that cannot possibly contain the
+		// attribute. This only needs to be a safe superset of what
+		// parseContractErrors recognises (including qualified paths such
+		// as `#[core::contracterror]`), so a plain substring check on the
+		// word is enough and avoids running the full parser on every file.
+		if (!source.includes("contracterror")) continue
+		enums.push(...parseContractErrors(source, path.relative(process.cwd(), file) || file))
 	}
 
 	let findings = analyze(enums, config)
@@ -129,7 +176,10 @@ function run() {
 		.filter((variant) => variant.valueState === "unresolved").length
 
 	if (options.annotate) {
-		for (const annotation of toAnnotations(findings)) {
+		const annotatedFindings = options.annotateWarnings
+			? findings
+			: findings.filter((finding) => finding.severity !== "warning")
+		for (const annotation of toAnnotations(annotatedFindings)) {
 			process.stdout.write(annotation + "\n")
 		}
 	}
@@ -166,11 +216,39 @@ function run() {
 	}
 
 	const markdown = toMarkdown(enums, findings)
+	if (options.comment) {
+		try {
+			const commentEnv = { ...process.env }
+			if (options.githubToken) commentEnv.GITHUB_TOKEN = options.githubToken
+			await postStickyComment(markdown, commentEnv)
+		} catch (error) {
+			process.stdout.write(
+				"::warning title=Codepact comment::" +
+					error.message.replace(/\n/g, "%0A") +
+					"\n",
+			)
+		}
+	}
 	if (options.summary) {
 		appendSummary(markdown)
 		if (baselineLine !== "") appendSummary(baselineLine)
 	}
 	if (options.markdownOut !== "") fs.writeFileSync(options.markdownOut, markdown + "\n")
+	if (options.jsonOut !== "") {
+		try {
+			const report = { enums, findings, ...(baselineStatus ? { baseline: baselineStatus } : {}) }
+			fs.writeFileSync(options.jsonOut, JSON.stringify(report, null, 2) + "\n")
+		} catch (error) {
+			throw new Error('Could not write JSON file "' + options.jsonOut + '": ' + error.message)
+		}
+	}
+	if (options.sarifOut !== "") {
+		try {
+			fs.writeFileSync(options.sarifOut, JSON.stringify(toSarif(findings), null, 2) + "\n")
+		} catch (error) {
+			throw new Error('Could not write SARIF file "' + options.sarifOut + '": ' + error.message)
+		}
+	}
 
 	setOutput("version", VENDORED_CORE_COMMIT)
 	setOutput("errors", counts.errors)
@@ -201,9 +279,11 @@ function escapeData(value) {
 	return String(value).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")
 }
 
-try {
-	process.exitCode = run()
-} catch (error) {
-	process.stdout.write("::error title=Codepact::" + error.message.replace(/\n/g, "%0A") + "\n")
-	process.exitCode = 2
-}
+run()
+	.then((exitCode) => {
+		process.exitCode = exitCode
+	})
+	.catch((error) => {
+		process.stdout.write("::error title=Codepact::" + error.message.replace(/\n/g, "%0A") + "\n")
+		process.exitCode = 2
+	})

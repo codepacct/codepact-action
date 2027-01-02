@@ -11,6 +11,14 @@ inputs:
     description: 'Paths or globs to scan for Rust sources, e.g. contracts/**/*.rs. An unmatched glob causes an execution error.'
     required: false
     default: '.'
+  paths-file:
+    description: 'File containing one additional scan path per line; lines beginning with # are ignored.'
+    required: false
+    default: ''
+  changed-files-only:
+    description: 'Scan only files changed in the pull request. Ignored with a warning on non-pull-request events.'
+    required: false
+    default: 'false'
   config:
     description: 'JSON config path for per-enum ranges and ignored rules, e.g. codepact.config.json. Unreadable or invalid JSON causes an execution error.'
     required: false
@@ -31,6 +39,10 @@ inputs:
     description: 'Emit GitHub annotations so findings appear on the diff (true or false).'
     required: false
     default: 'true'
+  annotate-warnings:
+    description: 'Emit GitHub annotations for warning-severity findings when annotate is true.'
+    required: false
+    default: 'true'
   summary:
     description: 'Write a registry table to the job summary (true or false).'
     required: false
@@ -39,10 +51,26 @@ inputs:
     description: 'Optional file path for a Markdown registry, e.g. docs/ERROR_CODES.md.'
     required: false
     default: ''
+  json-out:
+    description: 'Optional path to write the core-compatible JSON report.'
+    required: false
+    default: ''
+  sarif-out:
+    description: 'Optional path to write SARIF 2.1.0 results for code scanning.'
+    required: false
+    default: ''
   fail-on-findings:
     description: 'Fail on findings when true; use false to report without failing for findings.'
     required: false
     default: 'true'
+  comment:
+    description: 'Post or update a sticky registry comment on pull requests.'
+    required: false
+    default: 'false'
+  github-token:
+    description: 'GitHub token used for changed-files-only pull request files and sticky pull-request comments.'
+    required: false
+    default: '${{ github.token }}'
 
 outputs:
   version:

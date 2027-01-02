@@ -53,6 +53,23 @@ test("commas and colons in a path cannot break the property list", () => {
 	assert.equal(escapeProperty("weird,path:name.rs"), "weird%2Cpath%3Aname.rs")
 })
 
+test("reserved characters in the path and message produce one escaped annotation", () => {
+	const commands = toAnnotations([
+		{
+			severity: "error",
+			rule: "code-collision",
+			file: "contracts/token:fee,%0A\r\nerror.rs",
+			line: 17,
+			message: "TokenError: 100%, literal %0A\r\nsecond line\rend",
+		},
+	])
+
+	assert.deepEqual(commands, [
+		"::error file=contracts/token%3Afee%2C%250A%0D%0Aerror.rs,line=17," +
+			"title=Codepact%3A code-collision::TokenError: 100%25, literal %250A%0D%0Asecond line%0Dend",
+	])
+})
+
 test("findings are annotated in order, one command each", () => {
 	const commands = toAnnotations([
 		{ severity: "error", rule: "a", file: "one.rs", line: 1, message: "first" },
