@@ -51,6 +51,7 @@ function readOptions(env) {
 	}
 	return {
 		paths,
+		pathsFile,
 		config: rawInput("config", env),
 		changedFilesOnly: booleanInput("changed-files-only", false, env),
 		baseline: rawInput("baseline", env),
