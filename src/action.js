@@ -191,7 +191,7 @@ async function run() {
 		}
 	}
 
-	if (unresolvedCount > 0) {
+	if (options.annotate && unresolvedCount > 0) {
 		process.stdout.write(
 			"::warning title=Codepact::" +
 				unresolvedCount +
@@ -214,10 +214,12 @@ async function run() {
 				baselineStatus.stale.length +
 				" stale."
 
-			for (const identity of baselineStatus.stale) {
-				process.stdout.write(
-					"::warning title=Codepact baseline::Stale entry " + escapeData(JSON.stringify(identity)) + "\n",
-				)
+			if (options.annotate) {
+				for (const identity of baselineStatus.stale) {
+					process.stdout.write(
+						"::warning title=Codepact baseline::Stale entry " + escapeData(JSON.stringify(identity)) + "\n",
+					)
+				}
 			}
 		}
 	}

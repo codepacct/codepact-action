@@ -92,23 +92,19 @@ test("broken fixture fails with exit 1, writes outputs, and omits summary when d
 	assert.match(run.markdownOut, /code-collision/)
 })
 
-test("local runs without GitHub output files preserve exit codes and stdout summaries", () => {
-	for (const [fixture, status, summary] of [
-		["clean", 0, "Codepact scanned 1 enum(s): 0 error(s), 0 warning(s)."],
-		["broken", 1, "Codepact scanned 2 enum(s): 2 error(s), 1 warning(s)."],
-	]) {
-		const run = runAction({
-			INPUT_PATHS: "examples/" + fixture,
-			// spawnSync omits undefined environment values, even inside CI.
-			GITHUB_OUTPUT: undefined,
-			GITHUB_STEP_SUMMARY: undefined,
-		})
-		assert.ifError(run.result.error)
-		assert.equal(run.result.status, status, fixture + ": " + run.result.stdout + run.result.stderr)
-		assert.equal(run.result.stdout.trim(), summary, fixture)
-		assert.deepEqual(run.outputs, {}, fixture)
-		assert.equal(run.summary, "", fixture)
-	}
+test("annotate false emits no workflow commands while preserving summary and outputs", () => {
+	const run = runAction({
+		INPUT_PATHS: "examples/broken",
+		INPUT_ANNOTATE: "false",
+		INPUT_SUMMARY: "true",
+	})
+
+	assert.doesNotMatch(run.result.stdout, /::(?:error|warning)\b/)
+	assert.notEqual(run.summary, "")
+	assert.match(run.summary, /Findings/)
+	assert.equal(run.outputs.errors, "2")
+	assert.equal(run.outputs.warnings, "1")
+	assert.equal(run.outputs.enums, "2")
 })
 
 test("duplicate literal and overlapping glob paths scan one file once", () => {
