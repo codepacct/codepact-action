@@ -401,6 +401,8 @@ test("scan with enums does not emit zero-enum warning", () => {
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true })
 	}
+})
+
 test("annotate-warnings defaults to true and filters warning annotations when false", () => {
 	const defaultRun = runAction({
 		INPUT_PATHS: "examples/broken/router_error.rs",
