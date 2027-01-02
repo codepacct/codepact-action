@@ -97,6 +97,7 @@ test("duplicate literal and overlapping glob paths scan one file once", () => {
 
 	assert.equal(single.result.status, 1, single.result.stdout)
 	assert.deepEqual(single.outputs, {
+		version: VENDORED_CORE_COMMIT,
 		errors: "1",
 		warnings: "1",
 		enums: "1",
